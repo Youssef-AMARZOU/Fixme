@@ -1,0 +1,181 @@
+import { supabaseAdmin } from '../config/supabase';
+import { ApiError } from '../utils/errors';
+import { getSettings, invalidateSettingsCache, type Settings } from './settings.service';
+import { logAdminAction } from './adminLog.service';
+import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
+
+export interface DashboardStats {
+  users: { total: number; clients: number; technicians: number; admins: number };
+  requests: { total: number; byStatus: Record<string, number> };
+  offers: { total: number; pending: number };
+  pendingVerifications: number;
+  pendingRecharges: number;
+  openReports: number;
+  wallets: { totalCommissionDebtDh: number; techniciansWithDebt: number };
+  reviews: { total: number };
+}
+
+async function countRows(table: string): Promise<number> {
+  const { count, error } = await supabaseAdmin.from(table).select('id', { count: 'exact', head: true });
+  if (error) throw new ApiError(500, 'DASHBOARD_FAILED', `Could not load dashboard stats: ${error.message}`);
+  return count ?? 0;
+}
+
+/** Admin dashboard aggregates. Counts only — no user data is exposed beyond what admins already see. */
+export async function getDashboardStats(): Promise<DashboardStats> {
+  const { data: profiles } = await supabaseAdmin.from('profiles').select('role');
+  const roles = (profiles ?? []) as { role: string }[];
+  const { data: requests } = await supabaseAdmin.from('repair_requests').select('status');
+  const reqRows = (requests ?? []) as { status: string }[];
+  const byStatus: Record<string, number> = {};
+  for (const r of reqRows) byStatus[r.status] = (byStatus[r.status] ?? 0) + 1;
+
+  const { count: pendingOffers } = await supabaseAdmin
+    .from('offers')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  const { count: pendingVerifications } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('user_id', { count: 'exact', head: true })
+    .eq('verification_status', 'pending');
+  const { count: pendingRecharges } = await supabaseAdmin
+    .from('recharge_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  const { count: openReports } = await supabaseAdmin
+    .from('reports')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'open');
+  const { data: wallets } = await supabaseAdmin.from('wallets').select('commission_debt');
+  const walletRows = (wallets ?? []) as { commission_debt: number }[];
+  const debtRows = walletRows.filter((w) => Number(w.commission_debt) > 0);
+
+  return {
+    users: {
+      total: roles.length,
+      clients: roles.filter((r) => r.role === 'client').length,
+      technicians: roles.filter((r) => r.role === 'technician').length,
+      admins: roles.filter((r) => r.role === 'admin').length,
+    },
+    requests: { total: reqRows.length, byStatus },
+    offers: { total: await countRows('offers'), pending: pendingOffers ?? 0 },
+    pendingVerifications: pendingVerifications ?? 0,
+    pendingRecharges: pendingRecharges ?? 0,
+    openReports: openReports ?? 0,
+    wallets: {
+      totalCommissionDebtDh: debtRows.reduce((sum, w) => sum + Number(w.commission_debt), 0),
+      techniciansWithDebt: debtRows.length,
+    },
+    reviews: { total: await countRows('reviews') },
+  };
+}
+
+/** Technicians with outstanding commission debt, with the per-repair breakdown (admin view). */
+export async function listDebtors(
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<Record<string, unknown>>> {
+  const { from, to } = pageRange(pagination);
+  const { data, error, count } = await supabaseAdmin
+    .from('wallets')
+    .select('*, profiles!wallets_technician_id_fkey(full_name)', { count: 'exact' })
+    .gt('commission_debt', 0)
+    .order('commission_debt', { ascending: false })
+    .range(from, to);
+  if (error) throw new ApiError(500, 'DEBTOR_LIST_FAILED', 'Could not list debtors');
+  const rows = (data ?? []) as Record<string, unknown>[];
+  for (const row of rows) {
+    const { data: txs } = await supabaseAdmin
+      .from('wallet_transactions')
+      .select('id, amount, amount_deducted, balance_after, debt_after, reason, related_request_id, metadata, created_at')
+      .eq('wallet_id', String(row.technician_id))
+      .eq('type', 'commission')
+      .order('created_at', { ascending: false });
+    row.commission_transactions = txs ?? [];
+  }
+  return paginatedResponse(rows, count ?? 0, pagination);
+}
+
+export async function listAdminLogs(
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<Record<string, unknown>>> {
+  const { from, to } = pageRange(pagination);
+  const { data, error, count } = await supabaseAdmin
+    .from('admin_activity_logs')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(from, to);
+  if (error) throw new ApiError(500, 'ADMIN_LOG_LIST_FAILED', 'Could not list admin activity logs');
+  return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
+}
+
+// ---------------------------------------------------------------------------
+// Platform settings (admin write)
+// ---------------------------------------------------------------------------
+
+export interface SettingsPatch {
+  nearby_min_technicians?: number;
+  nearby_radii_km?: number[];
+  min_wallet_balance_dh?: number;
+  min_recharge_dh?: number;
+  commission_rate?: number;
+  offer_expiry_hours?: number;
+}
+
+/** Validation ranges (approved architecture): min technicians 1–10, radii strictly increasing, commission 0–0.20. */
+export function validateSettingsPatch(patch: SettingsPatch): string[] {
+  const errors: string[] = [];
+  if (patch.nearby_min_technicians !== undefined) {
+    if (!Number.isInteger(patch.nearby_min_technicians) || patch.nearby_min_technicians < 1 || patch.nearby_min_technicians > 10) {
+      errors.push('nearby_min_technicians must be an integer between 1 and 10');
+    }
+  }
+  if (patch.nearby_radii_km !== undefined) {
+    const radii = patch.nearby_radii_km;
+    if (!Array.isArray(radii) || radii.length < 1 || radii.length > 5 || radii.some((r) => typeof r !== 'number' || r <= 0)) {
+      errors.push('nearby_radii_km must be 1–5 positive numbers');
+    } else if (!radii.every((r, i) => i === 0 || r > radii[i - 1])) {
+      errors.push('nearby_radii_km must be strictly increasing');
+    }
+  }
+  if (patch.min_wallet_balance_dh !== undefined && (patch.min_wallet_balance_dh < 0 || patch.min_wallet_balance_dh > 1000)) {
+    errors.push('min_wallet_balance_dh must be between 0 and 1000');
+  }
+  if (patch.min_recharge_dh !== undefined && (patch.min_recharge_dh < 30 || patch.min_recharge_dh > 10000)) {
+    errors.push('min_recharge_dh must be between 30 and 10000 (hard DB floor is 30 DH)');
+  }
+  if (patch.commission_rate !== undefined && (patch.commission_rate < 0 || patch.commission_rate > 0.2)) {
+    errors.push('commission_rate must be between 0 and 0.20');
+  }
+  if (patch.offer_expiry_hours !== undefined) {
+    if (!Number.isInteger(patch.offer_expiry_hours) || patch.offer_expiry_hours < 1 || patch.offer_expiry_hours > 168) {
+      errors.push('offer_expiry_hours must be an integer between 1 and 168');
+    }
+  }
+  return errors;
+}
+
+export async function getAllSettings(): Promise<Settings> {
+  return getSettings();
+}
+
+/** Applies a validated settings patch, logs old/new values, and drops the 60s settings cache. */
+export async function updateSettings(adminId: string, patch: SettingsPatch): Promise<Settings> {
+  const errors = validateSettingsPatch(patch);
+  if (errors.length > 0) throw ApiError.badRequest(errors.join('; '), 'INVALID_SETTINGS');
+  const before = await getSettings();
+  for (const [key, value] of Object.entries(patch)) {
+    const { error } = await supabaseAdmin
+      .from('platform_settings')
+      .update({ value, updated_by: adminId })
+      .eq('key', key);
+    if (error) throw new ApiError(500, 'SETTINGS_UPDATE_FAILED', `Could not update setting ${key}: ${error.message}`);
+  }
+  invalidateSettingsCache();
+  const after = await getSettings();
+  await logAdminAction(adminId, 'settings_updated', 'platform_settings', null, {
+    changed: Object.keys(patch),
+    before: Object.fromEntries(Object.entries(patch).map(([k]) => [k, (before as unknown as Record<string, unknown>)[k]])),
+    after: Object.fromEntries(Object.entries(patch).map(([k]) => [k, (after as unknown as Record<string, unknown>)[k]])),
+  });
+  return after;
+}

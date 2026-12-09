@@ -1,0 +1,1105 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+/* Manual theme toggle: dark: utilities follow the .dark class the
+   preference provider sets on <html>, not only the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 42px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+  --font-sans: "Manrope", "IBM Plex Sans Arabic", ui-sans-system, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Manrope", "IBM Plex Sans Arabic", ui-sans-system, sans-serif;
+  --font-accent: "Instrument Serif", "IBM Plex Sans Arabic", Georgia, serif;
+}
+
+/* Brand identity — Cream, Vibrant Orange, Warm Beige and Deep
+   Forest Green, the four exact colours supplied for FixMe:
+   Cream #FCFAEF carries light backgrounds and large surfaces,
+   Vibrant Orange #FF6700 carries primary actions, highlights
+   and interactive accents, Warm Beige #DDBD8D carries borders,
+   secondary surfaces and subtle details, and Deep Forest Green
+   #0C5446 carries text, navigation, secondary buttons, icon
+   tiles, hard offset shadows and important sections. No section
+   ground is orange.
+   Readability rules are built into the tokens: cream on orange
+   is only 2.8:1, so orange fills always carry deep forest-ink
+   type (#06231E, 5.7:1); exact orange and beige never carry
+   small text on cream (2.8:1 and 1.7:1) — small orange text
+   uses the burnt-orange step #B34700 (5.3:1 on cream) and beige
+   is a ground/border colour with forest type on it (5.0:1).
+   Forest on cream is 8.5:1. Derived steps appear only where
+   small text or a dark ground needs AA contrast, while the
+   exact brand colours carry fills and large highlights.
+   Every surface follows the theme, hero included: in Light Mode
+   the hero, Fixpert panel, featured card, footer and auth panel
+   are cream or warm-beige-tint grounds with forest type. The
+   landing hero shows the exploded phone cut out of its black
+   backdrop (hero-exploded-phone-light, transparent) in both
+   themes, so it blends into its visual field with no black
+   rectangle; the landing's dark adaptation is scoped separately
+   below (.landing-root) as the same composition in warm
+   forest-charcoal, beige and the brand orange. Elsewhere in Dark
+   Mode deep forest grounds carry cream type, beige for secondary
+   text and strong outlines, and orange still the action colour.
+   Dark grounds are forest-derived, never pure black. Every
+   surface reads these tokens and the dark block redefines all
+   of them. */
+:root {
+  color-scheme: light;
+  --cream: #fcfaef;
+  --orange: #ff6700;
+  --orange-ink: #b34700;
+  --orange-bright: #ff8a3d;
+  --beige: #ddbd8d;
+  --forest: #0c5446;
+  --forest-deep: #072a24;
+  --forest-ink: #06231e;
+  --forest-bright: #2e7d68;
+  --on-orange: #06231e;
+  --on-forest: #fcfaef;
+  --bg: #fcfaef;
+  --surface: #fffdf5;
+  --surface-alt: #f1e5cd;
+  --text: #0b3f34;
+  --dim: #3f5d51;
+  --border: #ddbd8d;
+  --border-strong: #0c5446;
+  --accent: #0c5446;
+  --on-accent: #fcfaef;
+  --accent-2: #b34700;
+  --cta: #ff6700;
+  --cta-text: #06231e;
+  --good: #0c5446;
+  --warn: #7a4a12;
+  --bad: #9e2b1e;
+  --radius: 18px;
+  --radius-btn: 999px;
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 1px 2px rgb(6 35 30 / 0.05), 0 18px 38px -26px rgb(6 35 30 / 0.35);
+  --card-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 2px 4px rgb(6 35 30 / 0.06), 0 24px 44px -26px rgb(6 35 30 / 0.42);
+  --btn-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 12px 26px -12px rgb(255 103 0 / 0.7);
+  --btn-cta-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 16px 32px -12px rgb(255 103 0 / 0.8);
+  --btn-primary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 12px 26px -14px rgb(6 35 30 / 0.55);
+  --btn-primary-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 16px 32px -14px rgb(6 35 30 / 0.65);
+  --focus-ring: rgb(255 103 0 / 0.45);
+  --scrim: rgb(6 35 30 / 0.52);
+  --star: #c24e00;
+  --shadow-hard: #06231e;
+  --shadow-forest: #0c5446;
+  --header-bg: #fcfaef;
+  --header-text: #0b3f34;
+  --header-dim: #3f5d51;
+  --header-border: #ff6700;
+  --header-hover: #f1e5cd;
+  --hero-bg: #fcfaef;
+  --hero-text: #0b3f34;
+  --hero-dim: #33544a;
+  --hero-faint: #47665a;
+  --hero-border: rgb(12 84 70 / 0.34);
+  --hero-accent: #b34700;
+  --hero-btn-border: #0c5446;
+  --hero-btn-bg: rgb(255 253 245 / 0.72);
+  --hero-btn-hover: rgb(255 253 245 / 0.94);
+  --hero-cta-shadow: #06231e;
+  /* Highlight panels (Fixpert, For technicians, dashboard banner,
+     auth side panel) follow the theme: warm beige-tint ground,
+     forest type, exact-beige borders and orange/forest accents
+     in Light Mode; the dark block below keeps exact forest
+     grounds with cream type. */
+  --panel-from: #f1e5cd;
+  --panel-mid: #f1e5cd;
+  --panel-to: #f1e5cd;
+  --panel-text: #0b3f34;
+  --panel-dim: #3f5d51;
+  --panel-accent: #9c3e00;
+  --panel-chip-bg: #ff6700;
+  --panel-chip-text: #06231e;
+  --panel-ghost: rgb(12 84 70 / 0.07);
+  --panel-btn-bg: #fcfaef;
+  --panel-btn-hover: #ead9b8;
+  --panel-border: #ddbd8d;
+  --panel-outline: #0c5446;
+  --panel-cta-shadow: #06231e;
+  /* Auth editorial stage: warm beige-tint visual field in Light
+     Mode (the repair photography is cropped into it as artwork,
+     never a full dark ground), cream form ground, beige hairline
+     rules. */
+  --auth-visual-bg: #f1e5cd;
+  --auth-visual-text: #0b3f34;
+  --auth-visual-dim: #3f5d51;
+  --auth-ghost: rgb(12 84 70 / 0.22);
+  --auth-input-line: #ddbd8d;
+  --auth-frame: #fffdf5;
+  --auth-accent: #0c5446;
+  /* Sidebar/drawer follow the active theme like the header does:
+     cream surface, forest type, beige borders and forest icons
+     in light mode; the dark block below keeps deep forest with
+     cream text. */
+  --sidebar-from: #fffdf5;
+  --sidebar-mid: #fffdf5;
+  --sidebar-to: #fffdf5;
+  --sidebar-text: #0b3f34;
+  --sidebar-dim: #3f5d51;
+  --sidebar-border: #ddbd8d;
+  --sidebar-hover: #f1e5cd;
+  --sidebar-icon: #0c5446;
+  --footer-bg: #ead9b8;
+  --footer-text: #0b3f34;
+  --footer-dim: #3f5d51;
+  --footer-border: rgb(12 84 70 / 0.18);
+  --footer-word: #c24e00;
+  --footer-link: #0b3f34;
+  --footer-link-hover: #9c3e00;
+  --featured-bg: #ead9b8;
+  --featured-text: #0b3f34;
+  --featured-dim: #33544a;
+  --featured-accent: #9c3e00;
+  --featured-chip-bg: #ff6700;
+  --featured-chip-text: #06231e;
+  --photo-bg: #fcfaef;
+  --photo-text: #0b3f34;
+  --photo-dim: #3f5d51;
+  --photo-overlay: linear-gradient(to top, rgb(252 250 239 / 0.98) 0%, rgb(252 250 239 / 0.88) 42%, rgb(252 250 239 / 0.25) 66%, transparent 82%);
+  --toast-bg: #0c5446;
+  --toast-text: #fcfaef;
+  --toast-ring: #ff6700;
+  --status-pending-bg: #f3e3c2; --status-pending-text: #6b4e1f;
+  --status-offers-bg: #ffe3d1; --status-offers-text: #9c3e00;
+  --status-accepted-bg: #ff6700; --status-accepted-text: #06231e;
+  --status-progress-bg: #0c5446; --status-progress-text: #fcfaef;
+  --status-completed-bg: #d9ede4; --status-completed-text: #0c5446;
+  --status-cancelled-bg: #efe6d2; --status-cancelled-text: #3f5d51;
+  --soft-success-bg: #d9ede4; --soft-success-text: #0c5446;
+  --soft-warn-bg: #f7e8c8; --soft-warn-text: #7a4a12;
+  --soft-neutral-bg: #efe6d2; --soft-neutral-text: #3f5d51;
+  --soft-danger-bg: #f9e2d8; --soft-danger-text: #8a2a1b;
+  --warn-box-bg: #fbf0d3; --warn-box-text: #7a4a12; --warn-box-border: #c9a86f;
+  --error-bg: #f9e2d8;
+  --danger-border: #d9a08f;
+  --danger-hover: #f9e2d8;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-alt);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Dark: deep forest-derived grounds (never pure black), exact
+   forest for important panels and secondary surfaces, cream the
+   principal type, beige-cream the secondary type, brightened
+   forest for small accents, and vibrant orange still the action
+   colour with forest-ink type. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* Layered dark identity: warm forest-charcoal ground, deep
+     forest cards, a muted-olive step for raised/secondary
+     surfaces, antique gold for strong outlines and small
+     accents, warm cream type, and brand orange reserved for
+     actions. No flat single ground, no pure black, no neon
+     or bright turquoise. */
+  --forest: #1b5c4b;
+  --forest-bright: #b7c69e;
+  --bg: #101b17;
+  --surface: #1a2a23;
+  --surface-alt: #26382e;
+  --text: #fcfaef;
+  --dim: #d3c3a5;
+  --border: #3d4f42;
+  --border-strong: #c8a97a;
+  --accent: #b7c69e;
+  --on-accent: #14231c;
+  --accent-2: #ddbd8d;
+  --cta: #ff6700;
+  --cta-text: #06231e;
+  --good: #a9c69a;
+  --warn: #e3b77e;
+  --bad: #ffb3a7;
+  --card-shadow: inset 0 1px 0 rgb(252 250 239 / 0.07), 0 1px 2px rgb(0 0 0 / 0.28), 0 22px 44px -26px rgb(0 0 0 / 0.72);
+  --card-shadow-hover: inset 0 1px 0 rgb(252 250 239 / 0.1), 0 2px 6px rgb(0 0 0 / 0.3), 0 28px 52px -26px rgb(0 0 0 / 0.8);
+  --btn-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 14px 30px -12px rgb(255 103 0 / 0.65);
+  --btn-cta-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.42), 0 18px 36px -12px rgb(255 103 0 / 0.78);
+  --btn-primary-shadow: inset 0 1px 0 rgb(252 250 239 / 0.5), 0 14px 30px -16px rgb(0 0 0 / 0.75);
+  --btn-primary-shadow-hover: inset 0 1px 0 rgb(252 250 239 / 0.6), 0 18px 36px -16px rgb(0 0 0 / 0.85);
+  --focus-ring: rgb(255 138 61 / 0.5);
+  --scrim: rgb(5 14 11 / 0.68);
+  --star: #e3b77e;
+  --shadow-hard: #08120e;
+  --shadow-forest: #c8a97a;
+  --header-bg: #0d1713;
+  --header-text: #fcfaef;
+  --header-dim: #d3c3a5;
+  --header-border: rgb(221 189 141 / 0.3);
+  --header-hover: #1e2f27;
+  --hero-bg: #101b17;
+  --hero-text: #fcfaef;
+  --hero-dim: #efe3c8;
+  --hero-faint: #d3c3a5;
+  --hero-border: rgb(221 189 141 / 0.38);
+  --hero-accent: #e3b77e;
+  --hero-btn-border: #c8a97a;
+  --hero-btn-bg: rgb(38 56 46 / 0.5);
+  --hero-btn-hover: rgb(38 56 46 / 0.78);
+  --hero-cta-shadow: #c8a97a;
+  --panel-from: #234034;
+  --panel-mid: #1e3a2f;
+  --panel-to: #16281f;
+  --panel-text: #fcfaef;
+  --panel-dim: #e8d9b8;
+  --panel-accent: #e3b77e;
+  --panel-chip-bg: #ff6700;
+  --panel-chip-text: #06231e;
+  --panel-ghost: rgb(252 250 239 / 0.08);
+  --panel-btn-bg: #26382e;
+  --panel-btn-hover: #2f4638;
+  --panel-border: #46584a;
+  --panel-outline: #ddbd8d;
+  --panel-cta-shadow: #08120e;
+  /* Auth stage in Dark Mode: muted olive-forest visual field,
+     cream type, antique-gold accents — same composition. */
+  --auth-visual-bg: #1c2e26;
+  --auth-visual-text: #fcfaef;
+  --auth-visual-dim: #d3c3a5;
+  --auth-ghost: rgb(221 189 141 / 0.22);
+  --auth-input-line: #46584a;
+  --auth-frame: #101b17;
+  --auth-accent: #ddbd8d;
+  --sidebar-from: #0d1713;
+  --sidebar-mid: #0d1713;
+  --sidebar-to: #0d1713;
+  --sidebar-text: #fcfaef;
+  --sidebar-dim: #cdbfa3;
+  --sidebar-border: #314239;
+  --sidebar-hover: #1e2f27;
+  --sidebar-icon: #ddbd8d;
+  --footer-bg: #1c2b23;
+  --footer-text: #fcfaef;
+  --footer-dim: #d3c3a5;
+  --footer-border: rgb(221 189 141 / 0.24);
+  --footer-word: #ff6700;
+  --footer-link: #fcfaef;
+  --footer-link-hover: #e3b77e;
+  --featured-bg: #1e3a2f;
+  --featured-text: #fcfaef;
+  --featured-dim: #e8d9b8;
+  --featured-accent: #e3b77e;
+  --featured-chip-bg: #ff6700;
+  --featured-chip-text: #06231e;
+  --photo-bg: #101b17;
+  --photo-text: #fcfaef;
+  --photo-dim: #d3c3a5;
+  --photo-overlay: linear-gradient(to top, rgb(16 27 23 / 0.97) 0%, rgb(16 27 23 / 0.7) 46%, transparent 76%);
+  --toast-bg: #fcfaef;
+  --toast-text: #173b30;
+  --toast-ring: #ff6700;
+  --status-pending-bg: rgb(227 183 126 / 0.16); --status-pending-text: #e9c98f;
+  --status-offers-bg: rgb(255 103 0 / 0.2); --status-offers-text: #ffb08a;
+  --status-accepted-bg: #ff6700; --status-accepted-text: #06231e;
+  --status-progress-bg: #fcfaef; --status-progress-text: #173b30;
+  --status-completed-bg: rgb(183 198 158 / 0.18); --status-completed-text: #c4d6ab;
+  --status-cancelled-bg: rgb(252 250 239 / 0.12); --status-cancelled-text: #d3c3a5;
+  --soft-success-bg: rgb(183 198 158 / 0.18); --soft-success-text: #c4d6ab;
+  --soft-warn-bg: rgb(227 183 126 / 0.16); --soft-warn-text: #e9c98f;
+  --soft-neutral-bg: rgb(252 250 239 / 0.12); --soft-neutral-text: #d3c3a5;
+  --soft-danger-bg: rgb(158 43 30 / 0.28); --soft-danger-text: #ffb3a7;
+  --warn-box-bg: rgb(227 183 126 / 0.13); --warn-box-text: #e9c98f; --warn-box-border: #c8a97a;
+  --error-bg: rgb(158 43 30 / 0.22);
+  --danger-border: #8a4a3a;
+  --danger-hover: rgb(158 43 30 / 0.24);
+}
+
+/* ---- Landing page dark adaptation ---------------------------------
+   Both themes share the same hero composition: the original
+   exploded-smartphone photograph as the full-bleed background
+   (transparent cut-out on cream in Light Mode, the original
+   photograph in Dark Mode — see .hero-bg below), the same large
+   outlined ghost FixMe wordmark in the same position, the same
+   rule bars, hairlines and footer step. Dark Mode adapts only the
+   colours: warm forest-charcoal ground (#121E19) where Light Mode
+   has cream, a darker charcoal header (#0E1813) and an olive
+   footer step (#24352B) where Light Mode has its beige tint, warm
+   cream type, beige-grey secondary type, muted sage for small
+   green accents only, antique-gold beige for the headline accent,
+   rule bars and ghost outline, and the brand orange #FF6700
+   (inherited, not overridden) for actions. No background pattern,
+   texture, glow or shape is added in either theme. The ghost
+   outline uses a stronger alpha than Light Mode's forest stroke
+   because dark grounds swallow thin strokes; it stays subtle and
+   low-contrast. Scoped to .landing-root so the Login page and
+   signed-in areas keep their exact current dark appearance. */
+:root {
+  --landing-hero-accent: #0c5446;
+}
+:root[data-theme="dark"] .landing-root {
+  --bg: #121e19;
+  --surface: #1c2b23;
+  --surface-alt: #2a3b2e;
+  --text: #fcfaef;
+  --dim: #d3c3a5;
+  --border: #4a5240;
+  --border-strong: #c8a97a;
+  --accent: #b7c69e;
+  --on-accent: #14231c;
+  --accent-2: #e3b77e;
+  /* --cta / --cta-text deliberately not overridden: buttons keep
+     the exact brand orange #FF6700 with forest-ink type, as in
+     Light Mode. */
+  --forest: #c8a97a;
+  --landing-hero-accent: #ddbd8d;
+  --star: #e3b77e;
+  --focus-ring: rgb(255 138 61 / 0.5);
+  --header-bg: #0e1813;
+  --header-text: #fcfaef;
+  --header-dim: #d3c3a5;
+  --header-border: rgb(221 189 141 / 0.3);
+  --header-hover: #223129;
+  --auth-visual-bg: #2b3d31;
+  --auth-ghost: rgb(221 189 141 / 0.42);
+  --footer-bg: #24352b;
+  --footer-text: #fcfaef;
+  --footer-dim: #d3c3a5;
+  --footer-border: rgb(221 189 141 / 0.26);
+  --footer-link: #fcfaef;
+  --footer-link-hover: #e3b77e;
+}
+
+html {
+  background: var(--bg);
+  /* Wingbeat / overscale transforms must never widen the page;
+     clip (unlike hidden) creates no scroll container, so sticky
+     headers and sidebars keep working. */
+  overflow-x: clip;
+}
+
+body {
+  /* Animated transforms (page settle scale, falcon wingbeat) must
+     never widen the page at phone width; clip (unlike hidden)
+     creates no scroll container, so sticky headers keep working. */
+  overflow-x: clip;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1.6;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+  button:not(:disabled), summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, select, textarea {
+    color: var(--text);
+    accent-color: var(--accent);
+  }
+  option { background: var(--surface); color: var(--text); }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection { background: var(--orange); color: var(--on-orange); }
+  @media (prefers-reduced-motion: no-preference) {
+    *, *::before, *::after {
+      transition-property: background-color, border-color, color, fill, stroke, outline-color;
+      transition-duration: 0.35s;
+      transition-timing-function: ease;
+    }
+  }
+}
+
+/* ---- Cinematic transitions ----------------------------------------
+   Two unrelated transitions live here:
+   - .theme-vt-active — light/dark switching (i18n.tsx): the new
+     theme is revealed by an expanding circle from the toggle
+     button over 900ms. Unchanged.
+   - .flythrough — the 3D Phone Components Fly-Through page
+     transition (flythrough.tsx + go() in App.tsx) between the
+     landing page and Login / Sign Up / Forgot. Fast (500-650ms)
+     and straight: the camera pushes in one continuous forward
+     direction into the exploded-smartphone hero photograph,
+     between layered photographic component planes (motherboard
+     close-up beneath, layered internals and display glass at the
+     sides, camera modules overhead, connectors below) rushing
+     past with perspective and motion blur — no turning, rotating
+     or direction changes — then exits through a soft cream bloom directly into the destination page, which
+     App.tsx has already rendered underneath. Returning home
+     plays the same straight trajectory in reverse.
+     --fly-duration is set per flight (shorter on mobile, where two
+     planes are also dropped and the blur is halved). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+html.theme-vt-active::view-transition-new(root) {
+  animation: theme-reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 50%));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-reveal-r, 150vmax) at var(--theme-reveal-x, 50%) var(--theme-reveal-y, 50%)
+    );
+  }
+}
+/* While the theme reveal plays, the live page's ordinary colour
+   transitions are frozen so it matches the new snapshot exactly
+   when the snapshots lift — no flicker or trailing colour drift. */
+html.theme-vt-active *,
+html.theme-vt-active *::before,
+html.theme-vt-active *::after {
+  transition: none !important;
+}
+/* Fallback where the View Transition API is unavailable: the toggle
+   adds this class for the same 900ms and every surface, text, border
+   and icon colour cross-fades instead of snapping. */
+html.theme-color-transition *,
+html.theme-color-transition *::before,
+html.theme-color-transition *::after {
+  transition:
+    background-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    outline-color 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    text-decoration-color 900ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none !important; }
+}
+
+/* ---- 3D Phone Components Fly-Through ------------------------------
+   One shared timeline (--fly-duration, 620ms desktop / 540ms
+   mobile, set in App.tsx); every plane's keyframes are percentages
+   of it, so the scenes stay in sync at any duration.
+   The camera moves in ONE straight forward direction only: the
+   scene itself never translates, turns or rotates, and each
+   component plane keeps a fixed orientation while it scales up
+   and rushes straight past the camera — strong perspective and
+   depth, no spiralling, banking or direction changes. A single
+   easing (quick acceleration, long smooth deceleration) drives
+   every plane's travel, so the push feels like one continuous
+   forward movement that settles directly inside the destination
+   page as the overlay dissolves. */
+.flythrough {
+  --fly-blur: 7px;
+  --fly-ease: cubic-bezier(0.42, 0.05, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: auto;
+  background: #041814;
+  opacity: 0;
+  animation: fly-container var(--fly-duration, 620ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fly-container {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  76% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* Returning home: the identical scene played backwards, so the
+   camera pulls straight back out of the components along the same
+   single trajectory and settles into the hero photograph before
+   the overlay lifts. */
+.flythrough-reverse,
+.flythrough-reverse .fly-plane,
+.flythrough-reverse .fly-vignette,
+.flythrough-reverse .fly-bloom {
+  animation-direction: reverse;
+}
+/* The camera: fixed orientation, no drift, bank or rotation —
+   perspective only, so the planes supply all the forward motion. */
+.fly-scene {
+  position: absolute;
+  inset: -6%;
+  perspective: 850px;
+  transform-style: preserve-3d;
+}
+.fly-plane {
+  position: absolute;
+  background-repeat: no-repeat;
+  backface-visibility: hidden;
+  will-change: transform, opacity, filter;
+}
+/* Each plane runs two animations on the shared timeline: travel
+   (transform + motion blur, one straight forward rush under the
+   shared easing) and fade (opacity, linear, so planes appear and
+   pass without disturbing the travel velocity). */
+/* Scene 1 — the hero photograph itself. The camera pushes straight
+   toward the motherboard at its centre until the board fills the
+   frame and dissolves into the interior planes. */
+.fly-base {
+  inset: 0;
+  background-size: cover;
+  background-position: 58% 42%;
+  transform-origin: 54% 42%;
+  animation:
+    fly-base var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-base-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-base {
+  from {
+    transform: scale(1.02);
+    filter: brightness(1) saturate(1.05) blur(0);
+  }
+  to {
+    transform: scale(3.6);
+    filter: brightness(0.55) saturate(0.95) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-base-fade {
+  0%, 34% { opacity: 1; }
+  58%, 100% { opacity: 0; }
+}
+/* Scene 2 — the micro-soldering motherboard close-up as an angled
+   floor rushing straight beneath the camera. Its tilt is fixed;
+   only its forward rush (translate + scale) animates. */
+.fly-board {
+  left: -18%;
+  right: -18%;
+  bottom: -34%;
+  height: 80%;
+  background-size: cover;
+  background-position: 42% 72%;
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 24%, black 84%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 24%, black 84%, transparent);
+  animation:
+    fly-board var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-board-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-board {
+  from {
+    transform: rotateX(56deg) translateY(38%) scale(0.72);
+    filter: brightness(0.72) blur(calc(var(--fly-blur) * 0.45));
+  }
+  to {
+    transform: rotateX(56deg) translateY(-32%) scale(2.8);
+    filter: brightness(0.62) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-board-fade {
+  0%, 16% { opacity: 0; }
+  32%, 70% { opacity: 1; }
+  88%, 100% { opacity: 0; }
+}
+/* The layered phone internals rush past as a wall on the right,
+   at one fixed angle, straight out of frame. */
+.fly-layers {
+  top: -14%;
+  right: -20%;
+  width: 58%;
+  height: 128%;
+  background-size: cover;
+  background-position: 50% 42%;
+  transform-origin: 100% 50%;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 28%);
+  mask-image: linear-gradient(to right, transparent, black 28%);
+  animation:
+    fly-layers var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-layers-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-layers {
+  from {
+    transform: rotateY(-42deg) translateX(22%) scale(0.8);
+    filter: brightness(0.74) blur(calc(var(--fly-blur) * 0.45));
+  }
+  to {
+    transform: rotateY(-42deg) translateX(48%) scale(2.4);
+    filter: brightness(0.62) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-layers-fade {
+  0%, 22% { opacity: 0; }
+  38%, 74% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+/* The display glass rushes past on the left, same fixed-angle,
+   straight-line treatment. */
+.fly-glass {
+  top: -10%;
+  left: -17%;
+  width: 52%;
+  height: 120%;
+  background-size: 300%;
+  background-position: 16% 45%;
+  transform-origin: 0 50%;
+  -webkit-mask-image: linear-gradient(to left, transparent, black 28%);
+  mask-image: linear-gradient(to left, transparent, black 28%);
+  animation:
+    fly-glass var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-glass-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-glass {
+  from {
+    transform: rotateY(42deg) translateX(-20%) scale(0.82);
+    filter: brightness(0.76) blur(calc(var(--fly-blur) * 0.4));
+  }
+  to {
+    transform: rotateY(42deg) translateX(-46%) scale(2.45);
+    filter: brightness(0.62) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-glass-fade {
+  0%, 26% { opacity: 0; }
+  42%, 76% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+/* The camera modules pass overhead, top-right, straight out. */
+.fly-cameras {
+  top: -13%;
+  right: 1%;
+  width: 45%;
+  height: 54%;
+  background-size: 340%;
+  background-position: 82% 14%;
+  transform-origin: 70% 30%;
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 52%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 52%, transparent 78%);
+  animation:
+    fly-cameras var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-cameras-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-cameras {
+  from {
+    transform: rotateY(-20deg) rotateX(6deg) translate(8%, -10%) scale(0.75);
+    filter: brightness(0.78) blur(calc(var(--fly-blur) * 0.4));
+  }
+  to {
+    transform: rotateY(-20deg) rotateX(6deg) translate(38%, -46%) scale(2.2);
+    filter: brightness(0.64) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-cameras-fade {
+  0%, 34% { opacity: 0; }
+  50%, 78% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+/* The bottom connectors rush under the camera last. */
+.fly-connectors {
+  left: 29%;
+  bottom: -15%;
+  width: 47%;
+  height: 44%;
+  background-size: 320%;
+  background-position: 50% 96%;
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 32%);
+  mask-image: linear-gradient(to bottom, transparent, black 32%);
+  animation:
+    fly-connectors var(--fly-duration, 620ms) var(--fly-ease) both,
+    fly-connectors-fade var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-connectors {
+  from {
+    transform: rotateX(48deg) translateY(36%) scale(0.76);
+    filter: brightness(0.76) blur(calc(var(--fly-blur) * 0.4));
+  }
+  to {
+    transform: rotateX(48deg) translateY(-38%) scale(2.35);
+    filter: brightness(0.62) blur(var(--fly-blur));
+  }
+}
+@keyframes fly-connectors-fade {
+  0%, 40% { opacity: 0; }
+  56%, 82% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+/* Deep forest-black interior vignette with a whisper of vibrant orange —
+   brand colour as atmosphere, never as a shape. */
+.fly-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 80% 16%, rgb(255 103 0 / 0.14), transparent 42%),
+    radial-gradient(ellipse 88% 82% at 50% 46%, transparent 40%, rgb(4 24 20 / 0.58) 78%, rgb(4 24 20 / 0.94) 100%);
+  animation: fly-vignette var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-vignette {
+  0% { opacity: 0.35; }
+  25%, 70% { opacity: 1; }
+  100% { opacity: 0.4; }
+}
+/* Scene 3 — a soft cream bloom as the camera exits the
+   components directly into the destination page. */
+.fly-bloom {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 46%, rgb(252 250 239 / 0.5), rgb(252 250 239 / 0.14) 42%, transparent 62%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: fly-bloom var(--fly-duration, 620ms) linear both;
+}
+@keyframes fly-bloom {
+  0%, 62% { opacity: 0; }
+  80% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+/* Lighter flight on phones: shorter (set in App.tsx), two fewer
+   planes, half the motion blur. */
+@media (max-width: 640px) {
+  .flythrough { --fly-blur: 3.5px; }
+  .fly-cameras, .fly-connectors { display: none; }
+}
+/* Scroll is locked while flying so the page swap underneath can
+   never be seen or scrolled; the destination's settle is timed to
+   land as the overlay dissolves, completing the deceleration
+   inside the destination page. */
+html.flythrough-active { overflow: hidden; }
+html.flythrough-active .page-enter {
+  animation-duration: 0.42s;
+  animation-delay: 0.08s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flythrough { display: none; }
+}
+
+
+/* Editorial serif accent word inside display headlines. */
+.font-accent {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Hero background: the original exploded-smartphone photograph
+   restored as the full-bleed background of the whole hero in both
+   themes — never an inset crop on a plain panel, and never hidden
+   under a dark overlay, blur or gradient. Light Mode shows the
+   transparent cut-out (hero-exploded-phone-light) directly on the
+   cream ground; Dark Mode shows the original photograph
+   (hero-exploded-phone) with its black backdrop, where the rim-lit
+   components read clearly. The phone sits large on the end side on
+   desktop and below the copy on phones, fully recognisable in
+   both. The only overlay is .hero-bg-shade, a subtle start-side
+   shade behind the copy that fades out before it reaches the
+   phone, so headings, description and actions stay sharp and
+   high-contrast without dimming the background image. The dark
+   photograph's start/top edge is masked to fade into the
+   forest-charcoal ground instead of ending in a hard rectangle;
+   the mask touches only the empty backdrop, not the components.
+   RTL mirrors the image, shade and mask to the opposite side. */
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.hero-bg-img {
+  position: absolute;
+  max-width: none;
+  /* Phones: centred under the copy, components spanning the width. */
+  width: 175%;
+  height: auto;
+  inset-inline-start: -37.5%;
+  bottom: -60px;
+}
+.hero-bg-img-dark { display: none; }
+:root[data-theme="dark"] .landing-root .hero-bg-img-light { display: none; }
+:root[data-theme="dark"] .landing-root .hero-bg-img-dark {
+  display: block;
+  filter: brightness(1.06) contrast(1.03) saturate(1.02);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 16%);
+  mask-image: linear-gradient(to bottom, transparent, black 16%);
+}
+.hero-bg-shade {
+  position: absolute;
+  inset: 0;
+  /* Phones: copy sits on the plain ground above the phone, so the
+     shade only guards the top of the hero and is gone long before
+     the components begin. */
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 42%, transparent 58%);
+}
+@media (min-width: 640px) {
+  .hero-bg-img {
+    width: 135%;
+    inset-inline-start: -17.5%;
+    bottom: -80px;
+  }
+}
+@media (min-width: 1024px) {
+  .hero-bg-img {
+    width: min(1180px, 88vw);
+    inset-inline-start: auto;
+    inset-inline-end: -8%;
+    bottom: auto;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  :root[data-theme="dark"] .landing-root .hero-bg-img-dark {
+    -webkit-mask-image: linear-gradient(to right, transparent, black 20%);
+    mask-image: linear-gradient(to right, transparent, black 20%);
+  }
+  html[dir="rtl"][data-theme="dark"] .landing-root .hero-bg-img-dark {
+    -webkit-mask-image: linear-gradient(to left, transparent, black 20%);
+    mask-image: linear-gradient(to left, transparent, black 20%);
+  }
+  .hero-bg-shade {
+    background: linear-gradient(to right, var(--bg) 0%, var(--bg) 36%, transparent 52%);
+  }
+  html[dir="rtl"] .hero-bg-shade {
+    background: linear-gradient(to left, var(--bg) 0%, var(--bg) 36%, transparent 52%);
+  }
+}
+
+/* ---- Auth editorial stage ----------------------------------------
+   Login / Sign Up / Forgot share one composition: a warm beige-tint (light)
+   or deep-forest (dark) visual field holding two overlapping,
+   angled crops of repair photography and an oversized headline,
+   beside an open, card-less form column. Entrance is a clip
+   unmask on the main photograph plus a short staggered rise on
+   the form; the photograph then drifts almost imperceptibly.
+   The fly-through transition still covers arrival from the
+   landing page, so these stay quiet. */
+.auth-main-photo {
+  clip-path: polygon(0 0, 100% 0, 93% 100%, 0 100%);
+  animation: auth-photo-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+html[dir="rtl"] .auth-main-photo {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 7% 100%);
+}
+@keyframes auth-photo-in {
+  from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+}
+html[dir="rtl"] .auth-main-photo { animation-name: auth-photo-in-rtl; }
+@keyframes auth-photo-in-rtl {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
+}
+.auth-photo-drift {
+  animation: auth-photo-drift 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes auth-photo-drift {
+  from { transform: scale(1.03) translateY(0); }
+  to { transform: scale(1.1) translateY(-1.5%); }
+}
+.auth-layers-photo {
+  animation: auth-layers-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.18s backwards;
+}
+@keyframes auth-layers-in {
+  from { opacity: 0; transform: translateY(26px) rotate(1.5deg); }
+  to { opacity: 1; transform: translateY(0) rotate(-2deg); }
+}
+.auth-rise {
+  animation: auth-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-ghost-word {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--auth-ghost);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-main-photo, .auth-photo-drift, .auth-layers-photo, .auth-rise {
+    animation: none;
+  }
+}
+
+@keyframes hero-zoom {
+  from { transform: scale(1.04); }
+  to { transform: scale(1.14); }
+}
+.hero-zoom { animation: hero-zoom 26s ease-in-out infinite alternate; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .hero-zoom { animation: none; } }
+
+@keyframes fix-think-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+.fix-dot { animation: fix-think-dot 1.2s ease-in-out infinite; }
+.fix-dot-2 { animation-delay: 0.15s; }
+.fix-dot-3 { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fix-dot { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+html[lang="ar"] body {
+  font-family: "IBM Plex Sans Arabic", "Manrope", ui-sans-system, system-ui, sans-serif;
+  line-height: 1.65;
+}
+html[lang="ar"] .font-display,
+html[lang="ar"] .font-accent {
+  font-family: "IBM Plex Sans Arabic", "Manrope", ui-sans-system, sans-serif;
+  font-style: normal;
+  letter-spacing: 0;
+}
+
+/* Page settle: every route change enters from a slight
+   perspective overscale with motion blur and settles into its
+   normal layout — the quiet transition for in-app navigation, and
+   the final beat of the fly-through exit (stretched while flying,
+   above). Fill is backwards only, so no transform is retained
+   once it finishes. */
+@keyframes page-enter {
+  from {
+    opacity: 0.25;
+    transform: perspective(1400px) scale(1.05);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) scale(1);
+    filter: blur(0);
+  }
+}
+.page-enter {
+  animation: page-enter 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  /* The overscale must never widen the page at phone width;
+     overflow-x: clip (unlike hidden) keeps sticky headers working. */
+  overflow-x: clip;
+  max-width: 100%;
+}
+#root { overflow-x: clip; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
+
+/* In-page anchor jumps glide; programmatic route changes scroll
+   instantly (App.tsx passes behavior:"instant"). */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Card depth: every surface card carries a soft layered shadow
+   with a hairline top highlight, so cards lift gently from the
+   ground — cream in Light Mode, the layered forest/olive steps
+   in Dark Mode — without heavy or hard offset shadows. */
+:where([class*="bg-[var(--surface)]"]):not(input, select, textarea) {
+  box-shadow: var(--card-shadow);
+}
+
+/* ---- Interactive polish -------------------------------------------
+   Button sheen: a soft highlight sweeps across on hover. */
+.btn-sheen { position: relative; overflow: hidden; }
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(252 250 239 / 0.3) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+html[dir="rtl"] .btn-sheen::after { transform: translateX(120%); }
+.btn-sheen:hover::after { transform: translateX(120%); }
+html[dir="rtl"] .btn-sheen:hover::after { transform: translateX(-120%); }
+@media (prefers-reduced-motion: reduce) { .btn-sheen::after { display: none; } }
+
+/* FAQ answers ease open instead of snapping. */
+@keyframes faq-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+details[open] .faq-answer { animation: faq-open 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { details[open] .faq-answer { animation: none; } }
+
+/* Drawer slides in from the start edge over a fading scrim. */
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+html[dir="rtl"] .drawer-enter { animation-name: drawer-in-rtl; }
+@keyframes drawer-in-rtl {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.drawer-enter { animation: drawer-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.scrim-enter { animation: scrim-in 0.25s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-enter, .scrim-enter { animation: none; }
+}
+
+/* Toast rises into place. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.toast-enter { animation: toast-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .toast-enter { animation: none; } }
+
+/* Fixpert falcon flight: segmented layers, one 1.55s wingbeat.
+   Inner wings rotate at the shoulders, outer sections lag at the
+   wrists, body rises on the downstroke, head counter-moves so the
+   face stays stable. Separate from the scroll travel on the outer
+   wrapper in fixpert.tsx. */
+.falcon-bob { animation: falcon-bob 1.55s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; }
+@keyframes falcon-bob {
+  0%, 100% { transform: translateY(2px); }
+  48% { transform: translateY(-2.5px); }
+}
+.falcon-wing-l { animation: falcon-wing-l 1.55s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; }
+.falcon-wing-r { animation: falcon-wing-r 1.55s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; }
+@keyframes falcon-wing-l {
+  0%, 100% { transform: rotate(11deg); }
+  40% { transform: rotate(-11deg); }
+}
+@keyframes falcon-wing-r {
+  0%, 100% { transform: rotate(-11deg); }
+  40% { transform: rotate(11deg); }
+}
+.falcon-wing-outer-l { animation: falcon-wing-outer-l 1.55s cubic-bezier(0.45, 0, 0.55, 1) -0.16s infinite; will-change: transform; }
+.falcon-wing-outer-r { animation: falcon-wing-outer-r 1.55s cubic-bezier(0.45, 0, 0.55, 1) -0.16s infinite; will-change: transform; }
+@keyframes falcon-wing-outer-l {
+  0%, 100% { transform: rotate(8deg); }
+  40% { transform: rotate(-8deg); }
+}
+@keyframes falcon-wing-outer-r {
+  0%, 100% { transform: rotate(-8deg); }
+  40% { transform: rotate(8deg); }
+}
+.falcon-body { animation: falcon-body 1.55s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; }
+@keyframes falcon-body {
+  0%, 100% { transform: translateY(1.5px) scale(1); }
+  48% { transform: translateY(-2px) scale(1.008); }
+}
+.falcon-head { animation: falcon-head 1.55s cubic-bezier(0.45, 0, 0.55, 1) infinite; will-change: transform; }
+@keyframes falcon-head {
+  0%, 100% { transform: translateY(-1px); }
+  48% { transform: translateY(1.2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .falcon-bob, .falcon-wing-l, .falcon-wing-r,
+  .falcon-wing-outer-l, .falcon-wing-outer-r,
+  .falcon-body, .falcon-head { animation: none; }
+}
+
+
+/* Section titles reserve physical right-hand space only where the
+   Fixpert falcon actually travels (landing + signed-in customer
+   pages). Technician/admin pages reclaim that space instead of
+   leaving an unexplained empty column beside every heading. */
+.fixpert-absent .section-title { padding-right: 0; }

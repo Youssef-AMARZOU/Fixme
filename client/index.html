@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fcfaef" />
+    <script>
+      // Apply saved language/theme before CSS paints (mirrors i18n.tsx).
+      try {
+        var l = localStorage.getItem("fixme-lang");
+        if (l !== "en" && l !== "fr" && l !== "ar") {
+          var n = (navigator.language || "en").toLowerCase();
+          l = n.indexOf("ar") === 0 ? "ar" : n.indexOf("fr") === 0 ? "fr" : "en";
+        }
+        var t = localStorage.getItem("fixme-theme");
+        if (t !== "light" && t !== "dark") {
+          t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        var r = document.documentElement;
+        r.lang = l; r.dir = l === "ar" ? "rtl" : "ltr"; r.dataset.theme = t;
+        if (t === "dark") r.classList.add("dark");
+        r.style.colorScheme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute("content", t === "dark" ? "#06231e" : "#fcfaef");
+      } catch (e) {}
+    </script>
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the space's routes and fails auth. App.tsx replaces
+         this at runtime with the supplied FixMe logo (favicon). -->
+    <link rel="icon" href="data:," />
+    <title>FixMe</title>
+    <script src="./src/main.tsx" type="module"></script>
+  </head>
+  <body>
+    <div
+      data-generated-space-root=""
+    ></div>
+  </body>
+</html>

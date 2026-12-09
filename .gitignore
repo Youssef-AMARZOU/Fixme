@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-cvm/
+*.tsbuildinfo
+app.db
+blobs/
+.bun-cache/
+.harness/
+.space-build/
+.space-build-cvm/
+audits/
+.DS_Store
+.env
+.env.*

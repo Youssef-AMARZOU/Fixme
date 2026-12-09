@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../config/supabase';
 import { ApiError } from '../utils/errors';
+import { normalizePhone } from '../utils/phone';
 import { getSettings } from './settings.service';
 import { getWallet, isEligibleForNewRequests } from './wallet.service';
 import { notify } from './notification.service';
@@ -13,6 +14,8 @@ export interface TechnicianProfileInput {
   city?: string;
   latitude?: number;
   longitude?: number;
+  bio?: string;
+  specialties?: string;
 }
 
 export interface NearbyTechnician {
@@ -26,7 +29,12 @@ export interface NearbyTechnician {
 }
 
 const PUBLIC_TECHNICIAN_SELECT =
-  'user_id, phone, address, city, availability, verification_status, verified_at, created_at, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+  'user_id, phone, address, city, availability, verification_status, verified_at, created_at, bio, specialties, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+
+// Public listing (landing page): NO phone number — a visitor
+// must not be able to harvest technicians' phone numbers.
+const PUBLIC_LISTING_SELECT =
+  'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
 
 /**
  * Creates or updates the caller's technician profile. A new
@@ -49,15 +57,33 @@ export async function upsertTechnicianProfile(
       ? `SRID=4326;POINT(${input.longitude} ${input.latitude})`
       : undefined;
 
+  // A REJECTED technician who re-submits their profile gets a
+  // second chance: the status returns to 'pending' so an admin
+  // can re-review them (a new row is appended to
+  // technician_verifications on the next decision). An
+  // APPROVED technician editing their profile stays approved —
+  // profile edits do not re-trigger verification.
+  const { data: existing } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('verification_status')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const wasRejected = (existing as { verification_status?: string } | null)?.verification_status === 'rejected';
+
   const { data, error } = await supabaseAdmin
     .from('technician_profiles')
     .upsert(
       {
         user_id: userId,
-        phone: input.phone,
+        phone: normalizePhone(input.phone),
         address: input.address ?? null,
         city: input.city ?? null,
+        bio: input.bio ?? null,
+        specialties: input.specialties ?? null,
         ...(location ? { location } : {}),
+        ...(wasRejected
+          ? { verification_status: 'pending', verified_at: null, verified_by: null }
+          : {}),
       },
       { onConflict: 'user_id' },
     )
@@ -106,6 +132,27 @@ export async function listPendingVerifications(
   pagination: PaginationQuery,
 ): Promise<PaginatedResult<Record<string, unknown>>> {
   return listTechnicians(pagination, { verificationStatus: 'pending' });
+}
+
+/**
+ * Public listing for the landing page: approved technicians
+ * only, no phone numbers, no wallet data, no precise location
+ * (city only). No authentication required — this is the only
+ * technician endpoint a visitor may call.
+ */
+export async function listPublicTechnicians(
+  pagination: PaginationQuery,
+  filters: { city?: string },
+): Promise<PaginatedResult<Record<string, unknown>>> {
+  const { from, to } = pageRange(pagination);
+  let query = supabaseAdmin
+    .from('technician_profiles')
+    .select(PUBLIC_LISTING_SELECT, { count: 'exact' })
+    .eq('verification_status', 'approved');
+  if (filters.city) query = query.ilike('city', `%${filters.city}%`);
+  const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
+  if (error) throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
+  return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
 export async function getVerificationHistory(

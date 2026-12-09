@@ -5,7 +5,7 @@ import { validate } from '../middleware/validate';
 import { uuidParamSchema } from '../validators/common';
 import {
   completeProfileSchema, loginSchema, refreshSchema, setAccountStatusSchema,
-  signupSchema, updateProfileSchema, profileListQuerySchema,
+  setUserRoleSchema, signupSchema, updateProfileSchema, profileListQuerySchema,
 } from '../validators/auth.validators';
 import * as authController from '../controllers/auth.controller';
 import * as adminController from '../controllers/admin.controller';
@@ -14,6 +14,10 @@ export const authRouter: Router = Router();
 
 // Public: Supabase Auth signup / login. Signup creates the
 // profiles row; email verification is handled by Supabase Auth.
+// Signup accepts ONLY role client|technician — an admin can
+// never be created through this route (validator + service
+// both enforce it). Password recovery is Supabase Auth email
+// only; this backend has NO reset-code endpoint by design.
 authRouter.post('/signup', validate({ body: signupSchema }), asyncHandler(authController.signup));
 authRouter.post('/login', validate({ body: loginSchema }), asyncHandler(authController.login));
 authRouter.post('/refresh', validate({ body: refreshSchema }), asyncHandler(authController.refresh));
@@ -43,4 +47,13 @@ authRouter.patch(
   requireAuth, requireRole('admin'),
   validate({ params: uuidParamSchema, body: setAccountStatusSchema }),
   asyncHandler(adminController.setUserStatus),
+);
+// Role change is the ONLY way an admin account is created
+// after the first Super Admin (public signup can never set
+// role 'admin'). An admin cannot change their own role.
+authRouter.patch(
+  '/users/:id/role',
+  requireAuth, requireRole('admin'),
+  validate({ params: uuidParamSchema, body: setUserRoleSchema }),
+  asyncHandler(adminController.setUserRole),
 );

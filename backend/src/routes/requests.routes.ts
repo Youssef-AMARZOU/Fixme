@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { uuidParamSchema } from '../validators/common';
 import {
-  acceptOfferSchema, addImageSchema, createOfferSchema, createRequestSchema,
+  acceptOfferSchema, addImageSchema, adminRequestListQuerySchema, createOfferSchema, createRequestSchema,
   offerListQuerySchema, proposeCompletionSchema, requestListQuerySchema, updateRequestSchema,
 } from '../validators/requests.validators';
 import * as requestsController from '../controllers/requests.controller';
@@ -27,6 +27,15 @@ requestsRouter.get(
   requireRole('technician'),
   validate({ query: requestListQuerySchema }),
   asyncHandler(requestsController.listSearchableRequests),
+);
+
+// The technician's own repairs (accepted offers). Must be
+// registered before '/:id'.
+requestsRouter.get(
+  '/assigned',
+  requireRole('technician'),
+  validate({ query: requestListQuerySchema }),
+  asyncHandler(requestsController.listAssignedRequests),
 );
 
 requestsRouter.post(

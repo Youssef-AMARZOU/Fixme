@@ -40,6 +40,7 @@ export interface CreateRequestInput {
   problemDescription: string;
   latitude?: number;
   longitude?: number;
+  locationText?: string;
 }
 
 type RequestRow = Record<string, unknown> & {
@@ -119,6 +120,7 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
       device_model: input.deviceModel ?? null,
       problem_description: input.problemDescription,
       location,
+      location_text: input.locationText ?? null,
       status: 'pending',
     })
     .select()
@@ -176,10 +178,68 @@ export async function listSearchableRequests(
   return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
 }
 
+/**
+ * Admin list of ALL requests (filters: status, client, or the
+ * technician assigned via the accepted offer). Used by the
+ * Admin Requests screen — previously there was no admin list
+ * endpoint at all (migration plan §5.6).
+ */
+export async function listAllRequests(
+  pagination: PaginationQuery,
+  filters: { status?: string; clientId?: string; technicianId?: string },
+): Promise<PaginatedResult<RequestRow>> {
+  const { from, to } = pageRange(pagination);
+  let query = supabaseAdmin.from('repair_requests').select('*', { count: 'exact' });
+  if (filters.status) query = query.eq('status', filters.status);
+  if (filters.clientId) query = query.eq('client_id', filters.clientId);
+  if (filters.technicianId) {
+    const { data: offers } = await supabaseAdmin
+      .from('offers')
+      .select('id')
+      .eq('technician_id', filters.technicianId)
+      .eq('status', 'accepted');
+    const ids = ((offers ?? []) as { id: string }[]).map((o) => o.id);
+    if (ids.length === 0) return paginatedResponse([], 0, pagination);
+    query = query.in('accepted_offer_id', ids);
+  }
+  const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
+  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+}
+
+/**
+ * Technician's own repairs: requests where the caller is the
+ * accepted technician. Used by the Repairs screen — previously
+ * the frontend had to derive this from GET /offers/mine + N
+ * GET /requests/:id calls (migration plan §5.6).
+ */
+export async function listAssignedRequests(
+  technicianId: string,
+  pagination: PaginationQuery,
+  status?: string,
+): Promise<PaginatedResult<RequestRow>> {
+  const { data: offers } = await supabaseAdmin
+    .from('offers')
+    .select('id')
+    .eq('technician_id', technicianId)
+    .eq('status', 'accepted');
+  const ids = ((offers ?? []) as { id: string }[]).map((o) => o.id);
+  if (ids.length === 0) return paginatedResponse([], 0, pagination);
+  const { from, to } = pageRange(pagination);
+  let query = supabaseAdmin
+    .from('repair_requests')
+    .select('*', { count: 'exact' })
+    .in('accepted_offer_id', ids);
+  if (status) query = query.eq('status', status);
+  const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
+  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+}
+
 export async function updateRequest(
   id: string,
   clientId: string,
-  patch: { deviceModel?: string; problemDescription?: string },
+  patch: { deviceModel?: string; problemDescription?: string; locationText?: string | null },
 ): Promise<RequestRow> {
   const row = await getRequestRow(id);
   if (row.client_id !== clientId) throw ApiError.forbidden('Only the owning client can edit this request');
@@ -189,6 +249,7 @@ export async function updateRequest(
   const updates: Record<string, unknown> = {};
   if (patch.deviceModel !== undefined) updates.device_model = patch.deviceModel;
   if (patch.problemDescription !== undefined) updates.problem_description = patch.problemDescription;
+  if (patch.locationText !== undefined) updates.location_text = patch.locationText;
   const { data, error } = await supabaseAdmin
     .from('repair_requests')
     .update(updates)

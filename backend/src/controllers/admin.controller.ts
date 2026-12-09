@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ApiError } from '../utils/errors';
 import * as adminService from '../services/admin.service';
 import * as profileService from '../services/profile.service';
+import * as requestsService from '../services/requests.service';
 import { logAdminAction } from '../services/adminLog.service';
 
 function requireUser(req: Request) {
@@ -28,16 +29,43 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
 }
 
 export async function getUser(req: Request, res: Response): Promise<void> {
-  const profile = await profileService.getProfileById(String(req.params.id));
-  res.status(200).json({ profile });
+  const detail = await profileService.getUserDetail(String(req.params.id));
+  res.status(200).json(detail);
 }
 
 export async function setUserStatus(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
+  if (String(req.params.id) === user.id) {
+    throw ApiError.forbidden('You cannot change your own account status');
+  }
   const { accountStatus } = req.body as { accountStatus: 'active' | 'suspended' | 'banned' };
   const profile = await profileService.setAccountStatus(String(req.params.id), accountStatus);
   await logAdminAction(user.id, 'user_status_changed', 'user', String(req.params.id), { account_status: accountStatus });
   res.status(200).json({ profile });
+}
+
+export async function setUserRole(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  if (String(req.params.id) === user.id) {
+    throw ApiError.forbidden('You cannot change your own role');
+  }
+  const { role } = req.body as { role: 'client' | 'technician' | 'admin' };
+  const before = await profileService.getProfileById(String(req.params.id));
+  const profile = await profileService.setUserRole(String(req.params.id), role);
+  await logAdminAction(user.id, 'user_role_changed', 'user', String(req.params.id), {
+    from_role: (before as Record<string, unknown>).role,
+    to_role: role,
+  });
+  res.status(200).json({ profile });
+}
+
+export async function listAllRequests(req: Request, res: Response): Promise<void> {
+  const q = req.query as { page?: number; limit?: number; status?: string; clientId?: string; technicianId?: string };
+  const result = await requestsService.listAllRequests(
+    { page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) },
+    { status: q.status, clientId: q.clientId, technicianId: q.technicianId },
+  );
+  res.status(200).json(result);
 }
 
 export async function getSettings(req: Request, res: Response): Promise<void> {

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../config/supabase';
 import { ApiError } from '../utils/errors';
+import { normalizePhone } from '../utils/phone';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export interface UpdateProfileInput {
@@ -17,7 +18,7 @@ export async function getProfileById(id: string): Promise<Record<string, unknown
 export async function updateProfile(id: string, input: UpdateProfileInput): Promise<Record<string, unknown>> {
   const patch: Record<string, unknown> = {};
   if (input.fullName !== undefined) patch.full_name = input.fullName;
-  if (input.phone !== undefined) patch.phone = input.phone;
+  if (input.phone !== undefined) patch.phone = input.phone ? normalizePhone(input.phone) : null;
   if (input.avatarUrl !== undefined) patch.avatar_url = input.avatarUrl;
   if (Object.keys(patch).length === 0) return getProfileById(id);
 
@@ -41,7 +42,13 @@ export async function listProfiles(
   let query = supabaseAdmin.from('profiles').select('*', { count: 'exact' });
   if (filters.role) query = query.eq('role', filters.role);
   if (filters.accountStatus) query = query.eq('account_status', filters.accountStatus);
-  if (filters.search) query = query.ilike('full_name', `%${filters.search}%`);
+  // Search matches full name OR phone number (admin needs to
+  // find a user by the phone they registered with). The
+  // search term is escaped for LIKE wildcards first.
+  if (filters.search) {
+    const term = filters.search.replace(/[%_\\]/g, (c) => `\\${c}`);
+    query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%`);
+  }
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
   if (error) throw new ApiError(500, 'PROFILE_LIST_FAILED', 'Could not list profiles');
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
@@ -60,4 +67,68 @@ export async function setAccountStatus(
     .single();
   if (error || !data) throw ApiError.notFound('Profile not found', 'PROFILE_NOT_FOUND');
   return data as Record<string, unknown>;
+}
+
+/**
+ * Admin only. Changes a user's role. This is the ONLY way an
+ * admin account is created after the first Super Admin
+ * (public signup can never set role 'admin'). Used by the
+ * first admin to promote further admins / demote a role.
+ * The caller may not change their own role (enforced in the
+ * controller, which knows the caller id).
+ */
+export async function setUserRole(
+  id: string,
+  role: 'client' | 'technician' | 'admin',
+): Promise<Record<string, unknown>> {
+  const { data, error } = await supabaseAdmin
+    .from('profiles')
+    .update({ role })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error || !data) throw ApiError.notFound('Profile not found', 'PROFILE_NOT_FOUND');
+  return data as Record<string, unknown>;
+}
+
+/**
+ * Admin user detail: the profile row plus the technician
+ * profile (phone, location, verification status, bio,
+ * specialties) when the user is a technician, the last 5
+ * verification decisions, and the wallet summary. This is
+ * what the Admin "inspect account" screen shows — one call
+ * instead of four.
+ */
+export async function getUserDetail(id: string): Promise<Record<string, unknown>> {
+  const profile = await getProfileById(id);
+  const detail: Record<string, unknown> = { profile };
+
+  const { data: techProfile } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('*')
+    .eq('user_id', id)
+    .maybeSingle();
+  if (techProfile) {
+    detail.technicianProfile = techProfile;
+    const { data: verifications } = await supabaseAdmin
+      .from('technician_verifications')
+      .select('*')
+      .eq('technician_id', id)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    detail.verifications = verifications ?? [];
+    const { data: wallet } = await supabaseAdmin
+      .from('wallets')
+      .select('balance, commission_debt, updated_at')
+      .eq('technician_id', id)
+      .maybeSingle();
+    detail.wallet = wallet ?? null;
+    const { data: services } = await supabaseAdmin
+      .from('services')
+      .select('id, name, device_types, price_from, description, active, created_at')
+      .eq('technician_id', id)
+      .order('created_at', { ascending: false });
+    detail.services = services ?? [];
+  }
+  return detail;
 }

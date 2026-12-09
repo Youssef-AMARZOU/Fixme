@@ -10,7 +10,13 @@ function requireUser(req: Request) {
 
 export async function signup(req: Request, res: Response): Promise<void> {
   const result = await authService.signup(req.body as {
-    email: string; password: string; fullName: string; role: 'client' | 'technician' | 'admin'; phone?: string;
+    email: string;
+    password: string;
+    fullName: string;
+    role: 'client' | 'technician';
+    phone?: string;
+    technicianProfile?: authService.TechnicianProfileSignupInput;
+    services?: { name: string; deviceTypes?: string; priceFrom?: number; description?: string; active?: boolean }[];
   });
   res.status(201).json({
     userId: result.userId,
@@ -18,6 +24,9 @@ export async function signup(req: Request, res: Response): Promise<void> {
     // When email confirmation is on, session is null until the
     // user clicks the verification link Supabase emailed them.
     emailVerificationRequired: result.session === null,
+    // Technicians only: the profile (pending verification) and
+    // services collected at signup were stored in this flow.
+    ...(result.technicianProfile ? { technicianProfile: result.technicianProfile } : {}),
   });
 }
 
@@ -47,7 +56,7 @@ export async function getMe(req: Request, res: Response): Promise<void> {
 
 export async function completeProfile(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
-  const { fullName, role, phone } = req.body as { fullName: string; role?: 'client' | 'technician' | 'admin'; phone?: string };
+  const { fullName, role, phone } = req.body as { fullName: string; role?: 'client' | 'technician'; phone?: string };
   const profile = await authService.ensureProfile(user.id, fullName, role ?? 'client', phone);
   res.status(200).json({ profile });
 }

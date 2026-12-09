@@ -1,6 +1,52 @@
 # FixMe Backend + Supabase — Setup Status
 
-Phase 4, Steps 1–6 (backend route modules implemented). Updated: 2026-12-09.
+Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Management phase (2026-12-09). Updated: 2026-12-09.
+
+## Auth & account management phase — DONE 2026-12-09 (backend only, NOT live-tested yet)
+
+84 routes under `/api/v1` (was 75). Migration 008 added (NOT run live yet — run in the SQL Editor).
+
+### Signup now persists the technician profile + services (added 2026-12-09 22:56 UTC)
+
+- `POST /auth/signup` accepts, for `role:"technician"` only, `technicianProfile {phone?, address?, city?, latitude?, longitude?, bio?, specialties?}` and `services [{name, deviceTypes?, priceFrom?, description?, active?}]` (max 10). The backend creates the `technician_profiles` row (`pending`/`offline` defaults), the `technician_locations` row, and the service rows in the signup flow, and returns `technicianProfile: {stored: true, verificationStatus: "pending", servicesStored: n}`. No session before email verification (unchanged). Phone (top-level or in the profile) and GPS coordinates are REQUIRED for technicians (pre-existing registration rule — frontend `errGpsRequired`); clients sending `technicianProfile`/`services` get 400. On any failure the Auth user is deleted and FK cascades remove the profile + technician rows — no half-registered technician survives.
+- `POST /technicians/me/services` is now idempotent by service name (trim + case-insensitive): re-creating an existing name returns the existing row, no duplicate. Response shape and 201 status unchanged. This makes signup retries and the frontend's first-login draft submission safe. The local technician draft is no longer needed for new signups (the data is on the server at signup); the draft path stays safe because the profile already exists on first login so it is skipped.
+- No new routes (still 84), no new migration (tables from 002/008). Verification: `tsc --noEmit` clean, `npm run build` ok, smoke test dummy env: health 200, admin signup 400, technician signup with bad phone 400, missing GPS 400, missing phone 400, client with technicianProfile 400, client with services 400, unauthenticated `/auth/me` 401, unknown route 404, valid technician signup passes validation and fails only at the dummy Supabase host (`SIGNUP_FAILED`, fetch failed — expected), no-env start refuses, `dist/` removed.
+- Frontend change still needed (artifact edit): send `technicianProfile` + `services` in the signup payload (map the form's comma-separated service names to `[{name}]`) and drop `saveTechnicianDraft` for new signups; keep the draft-submission path as a fallback for accounts created before this fix.
+
+- **Security fix:** public signup accepts only `client`/`technician` (validator + service both enforce it);
+  `complete-profile` clamps `role:"admin"` to `client`. Admins only via first-admin script or an existing
+  admin (`PATCH /auth/users/:id/role`).
+- **First Super Admin:** `npm run init-admin -- mohamedjoud257@gmail.com` (script in
+  `backend/src/scripts/init-first-admin.ts`). Souda signs up normally with that email, verifies it, sets
+  his own password; the script refuses unless no admin exists, the Auth user exists + is verified, and the
+  profile is a client. It can never create a second admin. No password is seeded anywhere.
+- **Phone numbers:** validated + normalized server-side (`backend/src/utils/phone.ts`): Moroccan
+  06/07/+212 → `+2126XXXXXXXX` / `+2127XXXXXXXX`; other valid E.164 accepted. Required for technicians,
+  optional for clients. Unit-tested (17 cases, all pass — see below).
+- **Email verification enforced server-side** in `requireAuth` (403 `EMAIL_NOT_VERIFIED`, with a
+  re-check of Supabase Auth to avoid stale-flag lockout). Password recovery is Supabase Auth email only —
+  the backend has NO reset-code endpoint and never issues on-screen codes.
+- **Technician services (migration 008):** `services` table + RLS, `bio`/`specialties` on
+  `technician_profiles`, `location_text` on `repair_requests`; endpoints `GET/POST /technicians/me/services`,
+  `PATCH/DELETE /technicians/me/services/:id`, `GET /technicians/:id/services`. Rejected technicians who
+  re-submit their profile return to `pending` for re-review.
+- **New read endpoints:** `GET /technicians/public` (approved only, NO phone numbers, no auth),
+  `GET /admin/requests`, `GET /requests/assigned`.
+- **Admin user management:** `GET /auth/users/:id` returns full detail (profile + technician profile +
+  last 5 verifications + wallet + services); user search matches name OR phone; admin cannot change
+  their own status or role. Signup failure deletes the orphan Auth user (best effort) so the email can retry.
+- **Rate limiting:** `express-rate-limit` on `POST /auth/signup|login|refresh` (30 / 15 min / IP → 429).
+- **Verification (no live Supabase):** `npx tsc --noEmit` clean; `npm run build` succeeds; 84 routes
+  counted from the built app; phone/validator unit test 17/17 pass; smoke test with dummy env: health 200,
+  `/auth/me` 401, bad signup 400, **admin signup 400**, unknown route 404, `/admin/*` and
+  `/requests/assigned` 401 without token, `GET /technicians/public` is NOT auth-gated (request timed out
+  against the dummy Supabase host, as expected — it attempted the DB call); no-env start refuses (exit 1);
+  `init-admin` with a wrong email refuses (exit 2) before any DB call; `dist/` removed.
+- **Live test checklist:** `PHASE5-AUTH-TEST-CHECKLIST.md` (disposable accounts only, SQL proof per check).
+  NOT run yet — needs migration 008 applied live + real keys.
+- **Still missing from this phase:** frontend wiring (separate artifact edit — see the field mapping in
+  the parent report); live Phase 5 auth tests; transactional email provider; RAG docs; GitHub push of
+  this phase (approval only).
 
 ## What is done
 
@@ -21,7 +67,8 @@ Phase 4, Steps 1–6 (backend route modules implemented). Updated: 2026-12-09.
 | `004_reviews_reports_chat_notifications.sql` | `reviews` (one per request, rating 1–5), `reports`, `conversations`, `messages`, `notifications` |
 | `005_wallets_transactions_recharges_functions.sql` | `wallets` (balance ≥ 0, `commission_debt` ≥ 0), append-only `wallet_transactions`, `recharge_requests`, functions `charge_commission`, `approve_recharge`, `expire_offers`, `accept_offer`, `get_platform_setting` |
 | `006_rls_indexes_admin_logs_settings.sql` | `admin_activity_logs`, all indexes (FKs, composite, PostGIS GIST), RLS on every table, `platform_settings` seed, Storage buckets (`request-images`, `recharge-proofs`, `avatars`) + policies |
-| `007_nearby_search_function.sql` | **NEW, NOT RUN YET in live Supabase.** `search_nearby_technicians(lat, lng, radius_m, min_balance)` — PostGIS `ST_DWithin` / `ST_Distance`, eligibility (verified + online + wallet ≥ min + debt = 0) enforced in SQL, returns distance + review stats. The backend falls back to a bounding-box + haversine search if 007 has not been applied yet; run 007 in the SQL Editor for the production PostGIS path. |
+| `007_nearby_search_function.sql` | **RUN LIVE 2026-12-09 and verified.** `search_nearby_technicians(lat, lng, radius_m, min_balance)` — PostGIS `ST_DWithin` / `ST_Distance`, eligibility (verified + online + wallet ≥ min + debt = 0) enforced in SQL, returns distance + review stats. Verification `select * from public.search_nearby_technicians(33.5731, -7.5898, 5000, 30)` returned Success, 0 rows — expected on an empty database. **Bug fixed during the run**: the original file set `search_path = public` only, hiding the `extensions` schema where Supabase installs PostGIS (error 42704 `type "geography" does not exist`); fixed to `search_path = public, extensions` with schema-qualified PostGIS calls. Do not revert that. The backend falls back to a bounding-box + haversine search if 007 has not been applied yet; run 007 in the SQL Editor for the production PostGIS path. |
+| `008_technician_services_profile_fields.sql` | **NOT run live yet.** `services` table (technician_id, name, device_types, price_from, description, active) + RLS (owner manages own; approved technicians' services readable by signed-in users; admin reads all); `bio` + `specialties` columns on `technician_profiles`; `location_text` on `repair_requests`. Run in the SQL Editor after 001–007; verification queries are at the bottom of the file. |
 
 Run migrations in the Supabase SQL Editor in order 001 → 007. Verification queries are at the bottom of 006.
 
@@ -61,23 +108,28 @@ Run migrations in the Supabase SQL Editor in order 001 → 007. Verification que
 
 ## What is still missing
 
-1. **Migration 007** — run `supabase/migrations/007_nearby_search_function.sql` in the live Supabase SQL Editor (after 001–006). Backend works without it via the fallback, but the PostGIS path needs it.
-2. **Backend `.env` with real keys** — `cd backend && cp .env.example .env`, fill in the live project URL / anon key / service-role key (secure vault only, never chat). Then `npm run dev` and test `GET /api/v1/health` against the live project.
+1. **Backend `.env` with real keys — IN PROGRESS on souda's machine (2026-12-09 12:35 UTC).** `cd backend && cp .env.example .env`, fill in the live project URL / anon key / service-role key (secure vault only, never chat). Then `npm install && npm run dev` and test `GET /api/v1/health` against the live project. Awaiting souda's health-check result.
 3. **Live end-to-end test** — with real keys, run the Phase 5 scenarios against the live database: signup + email verification, technician registration + admin verification, request creation, nearby search (incl. radius expansion + admin-configurable threshold), offer submission/expiry 24h, client acceptance closing other offers, two-party completion + 5% commission, commission-debt growth via multiple already-accepted repairs, wallet below 30 DH blocking new requests while existing continue, admin recharge approval (Cash/Bank Transfer, debt settled first), realtime chat/notifications, unauthorized-access cases (wrong role, wrong owner, ineligible technician).
 4. **Transactional email provider** — not chosen yet. Supabase Auth handles verification / password-recovery emails. Important status/account emails need a provider (e.g. Resend via SMTP/API); `EMAIL_*` placeholders are in `backend/.env.example`. Note: in-app notifications are implemented; emails are not sent by the backend yet.
 5. **RAG API documentation** — external API still in development. No endpoint, request or response format has been invented; `ai.service.ts` calls nothing until the docs arrive.
-6. **GitHub push** — deliberately NOT done. When ready, the contents of `backend-build/` map to the standalone repo as `backend/`, `supabase/` (migrations) and `frontend/`. Verify the repo folder structure first (souda's zip push used a `fixme/` folder; root layout was never verified).
+6. **GitHub push — DONE 2026-12-09 with souda's approval.** Commit `bc0cab6f50b18a2b58e92dbdf0c681d687126c87` "Add FixMe backend (Node/Express + Supabase) and migrations 001-007" to private repo `mohamedejjoud-dev/Fixme` (https://github.com/mohamedejjoud-dev/Fixme/commit/bc0cab6f50b18a2b58e92dbdf0c681d687126c87): 63 text files — `backend/`, `supabase/migrations/` 001–007, `frontend/.env.example`, `SETUP-STATUS.md`. No secrets, no `node_modules`/`dist`/`.env`. Verified by re-reading `backend/` on GitHub after the push. Repo layout is `client/` + `server/` (original site) alongside new `backend/` + `supabase/`. Next push: frontend migration + any backend fixes from Phase 5 testing.
 7. **Frontend migration** — bring the existing React frontend into `frontend/`, swap `api.ts` to the REST client, add auth context, protected routes, role guards, skeletons + loading/error/empty states. Live artifact stays the design reference until verified.
-8. **First admin account** — there is no seed admin in code (by design). The first admin must be created by signing up a user in Supabase Auth and setting `profiles.role = 'admin'` directly in the Supabase dashboard/SQL, after which that admin can verify technicians and approve recharges.
+8. **First admin account** — there is no seed admin in code (by design). The first admin is
+   `mohamedjoud257@gmail.com`: souda signs up normally with that email, verifies it, sets his own
+   password, then runs `npm run init-admin -- mohamedjoud257@gmail.com` (backend dir, real `.env`).
+   The script refuses unless no admin exists, the Auth user exists + is verified, and the profile is a
+   client; it can never create a second admin. Further admins: an existing admin uses
+   `PATCH /auth/users/:id/role`. Full procedure in `backend/src/scripts/init-first-admin.ts` and
+   `PHASE5-AUTH-TEST-CHECKLIST.md` §0.
 
 ## Exact next steps
 
-1. Run migration 007 in the live Supabase SQL Editor; verify with the query at the bottom of 007 (0 rows on an empty database is expected).
-2. `cd backend && npm install && cp .env.example .env` (fill in live keys from the secure vault), `npm run dev`, check `GET /api/v1/health`.
+1. ~~Run migration 007 in the live Supabase SQL Editor~~ — done 2026-12-09, verified 0 rows on empty DB (see table above).
+2. `git pull origin main` on souda's machine, `cd backend && npm install && cp .env.example .env` (fill in live keys from the secure vault), `npm run dev`, check `GET /api/v1/health` — souda is doing this now; awaiting his result.
 3. Run the live end-to-end Phase 5 test scenarios listed in item 3 above; fix any failures (expect the embedded-join FK names in `technicians.service.ts` / `admin.service.ts` to be the first thing to check if a list endpoint errors — they use Postgres' default `<table>_<column>_fkey` constraint names).
 4. Choose the transactional email provider; wire `EMAIL_*` and implement status/account emails.
 5. Migrate the existing React frontend into `frontend/`, swap `api.ts` to the REST client, add skeletons + loading/error/empty states.
-6. Push `backend-build/` to the private GitHub repo when souda approves; deploy frontend/backend on the free tiers.
+6. Push frontend migration + any backend fixes from Phase 5 testing to the private GitHub repo when ready (backend + migrations 001–007 already pushed, commit `bc0cab6f`); deploy frontend/backend on the free tiers.
 
 ## Architecture questions hit during this step
 

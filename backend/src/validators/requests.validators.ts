@@ -12,11 +12,21 @@ export const createRequestSchema = z.object({
   problemDescription: z.string().trim().min(10, 'Please describe the problem (at least 10 characters)').max(2000),
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
+  locationText: z.string().trim().max(300).optional(),
 });
 
 export const updateRequestSchema = z.object({
   deviceModel: z.string().trim().max(120).optional(),
   problemDescription: z.string().trim().min(10).max(2000).optional(),
+  locationText: z.string().trim().max(300).nullable().optional(),
+});
+
+export const adminRequestListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: requestStatusSchema.optional(),
+  clientId: z.string().uuid('Invalid client id').optional(),
+  technicianId: z.string().uuid('Invalid technician id').optional(),
 });
 
 export const requestListQuerySchema = z.object({

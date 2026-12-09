@@ -11,8 +11,18 @@ export async function upsertMyProfile(req: Request, res: Response): Promise<void
   const user = requireUser(req);
   const profile = await techService.upsertTechnicianProfile(user.id, req.body as {
     phone: string; address?: string; city?: string; latitude?: number; longitude?: number;
+    bio?: string; specialties?: string;
   });
   res.status(200).json({ profile });
+}
+
+export async function listPublicTechnicians(req: Request, res: Response): Promise<void> {
+  const q = req.query as { page?: number; limit?: number; city?: string };
+  const result = await techService.listPublicTechnicians(
+    { page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) },
+    { city: q.city },
+  );
+  res.status(200).json(result);
 }
 
 export async function getMyProfile(req: Request, res: Response): Promise<void> {

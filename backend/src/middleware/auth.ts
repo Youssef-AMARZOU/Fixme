@@ -43,7 +43,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 
     const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
-      .select('id, role, account_status')
+      .select('id, role, account_status, email_verified')
       .eq('id', data.user.id)
       .single();
 
@@ -52,6 +52,22 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     }
     if (profile.account_status !== 'active') {
       throw ApiError.forbidden(`Account is ${profile.account_status}`, 'ACCOUNT_NOT_ACTIVE');
+    }
+    // Email verification and admin approval are separate
+    // concepts: verification is enforced here, approval is
+    // enforced by the technician eligibility checks. A
+    // profile row can hold a stale email_verified=false
+    // (e.g. the user confirmed after signup created the row),
+    // so re-check Supabase Auth once before rejecting, and
+    // sync the flag — otherwise a verified user could be
+    // locked out by a stale row.
+    if (!profile.email_verified) {
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(data.user.id);
+      const verified = Boolean(authUser?.user?.email_confirmed_at);
+      if (!verified) {
+        throw ApiError.forbidden('Email address is not verified yet', 'EMAIL_NOT_VERIFIED');
+      }
+      await supabaseAdmin.from('profiles').update({ email_verified: true }).eq('id', data.user.id);
     }
 
     req.user = {

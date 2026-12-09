@@ -12,8 +12,20 @@ export async function createRequest(req: Request, res: Response): Promise<void> 
   const user = requireUser(req);
   const request = await requestsService.createRequest(user.id, req.body as {
     deviceType: string; deviceModel?: string; problemDescription: string; latitude?: number; longitude?: number;
+    locationText?: string;
   });
   res.status(201).json({ request });
+}
+
+export async function listAssignedRequests(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const q = req.query as { page?: number; limit?: number; status?: string };
+  const result = await requestsService.listAssignedRequests(
+    user.id,
+    { page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) },
+    q.status,
+  );
+  res.status(200).json(result);
 }
 
 export async function getRequest(req: Request, res: Response): Promise<void> {
@@ -46,7 +58,7 @@ export async function listSearchableRequests(req: Request, res: Response): Promi
 export async function updateRequest(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
   const request = await requestsService.updateRequest(String(req.params.id), user.id, req.body as {
-    deviceModel?: string; problemDescription?: string;
+    deviceModel?: string; problemDescription?: string; locationText?: string | null;
   });
   res.status(200).json({ request });
 }

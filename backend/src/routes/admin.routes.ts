@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { settingsPatchSchema, paginationQuerySchema } from '../validators/wallet.validators';
+import { adminRequestListQuerySchema } from '../validators/requests.validators';
 import * as adminController from '../controllers/admin.controller';
 import * as reportsController from '../controllers/community.controller';
 
@@ -12,6 +13,14 @@ export const adminRouter: Router = Router();
 adminRouter.use(requireAuth, requireRole('admin'));
 
 adminRouter.get('/dashboard', asyncHandler(adminController.getDashboard));
+// Admin list of ALL repair requests (status / client /
+// technician filters). Previously there was no admin list
+// endpoint at all.
+adminRouter.get(
+  '/requests',
+  validate({ query: adminRequestListQuerySchema }),
+  asyncHandler(adminController.listAllRequests),
+);
 adminRouter.get('/settings', asyncHandler(adminController.getSettings));
 adminRouter.patch('/settings', validate({ body: settingsPatchSchema }), asyncHandler(adminController.updateSettings));
 adminRouter.get(

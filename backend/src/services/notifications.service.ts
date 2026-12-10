@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export async function listNotifications(
@@ -11,7 +11,10 @@ export async function listNotifications(
   let query = supabaseAdmin.from('notifications').select('*', { count: 'exact' }).eq('user_id', userId);
   if (unreadOnly) query = query.eq('is_read', false);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'NOTIFICATION_LIST_FAILED', 'Could not list notifications');
+  if (error) {
+    logSupabaseError('listNotifications', error);
+    throw new ApiError(500, 'NOTIFICATION_LIST_FAILED', 'Could not list notifications');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -21,7 +24,10 @@ export async function countUnread(userId: string): Promise<number> {
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .eq('is_read', false);
-  if (error) throw new ApiError(500, 'NOTIFICATION_COUNT_FAILED', 'Could not count unread notifications');
+  if (error) {
+    logSupabaseError('countUnread', error);
+    throw new ApiError(500, 'NOTIFICATION_COUNT_FAILED', 'Could not count unread notifications');
+  }
   return count ?? 0;
 }
 
@@ -44,6 +50,9 @@ export async function markAllNotificationsRead(userId: string): Promise<{ update
     .eq('user_id', userId)
     .eq('is_read', false)
     .select('id');
-  if (error) throw new ApiError(500, 'NOTIFICATION_READ_FAILED', 'Could not mark notifications as read');
+  if (error) {
+    logSupabaseError('markAllNotificationsRead', error);
+    throw new ApiError(500, 'NOTIFICATION_READ_FAILED', 'Could not mark notifications as read');
+  }
   return { updated: (data ?? []).length };
 }

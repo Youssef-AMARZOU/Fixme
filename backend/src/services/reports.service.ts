@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { notify } from './notification.service';
 import { logAdminAction } from './adminLog.service';
@@ -51,7 +51,10 @@ export async function listReports(
   let query = supabaseAdmin.from('reports').select('*', { count: 'exact' });
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'REPORT_LIST_FAILED', 'Could not list reports');
+  if (error) {
+    logSupabaseError('listReports', error);
+    throw new ApiError(500, 'REPORT_LIST_FAILED', 'Could not list reports');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -66,7 +69,10 @@ export async function listMyReports(
     .eq('reporter_id', reporterId)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'REPORT_LIST_FAILED', 'Could not list reports');
+  if (error) {
+    logSupabaseError('listMyReports', error);
+    throw new ApiError(500, 'REPORT_LIST_FAILED', 'Could not list reports');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 

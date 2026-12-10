@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import { getSettings } from './settings.service';
 import { getWallet, isEligibleForNewRequests } from './wallet.service';
@@ -123,7 +123,10 @@ export async function listTechnicians(
   if (filters.city) query = query.ilike('city', `%${filters.city}%`);
   if (filters.availability) query = query.eq('availability', filters.availability);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
+  if (error) {
+    logSupabaseError('listTechnicians', error);
+    throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -151,7 +154,10 @@ export async function listPublicTechnicians(
     .eq('verification_status', 'approved');
   if (filters.city) query = query.ilike('city', `%${filters.city}%`);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
+  if (error) {
+    logSupabaseError('listPublicTechnicians', error);
+    throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -166,7 +172,10 @@ export async function getVerificationHistory(
     .eq('technician_id', technicianId)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'VERIFICATION_HISTORY_FAILED', 'Could not load verification history');
+  if (error) {
+    logSupabaseError('getVerificationHistory', error);
+    throw new ApiError(500, 'VERIFICATION_HISTORY_FAILED', 'Could not load verification history');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -199,7 +208,10 @@ export async function decideVerification(
     reason: reason ?? null,
     visit_notes: visitNotes ?? null,
   });
-  if (insertError) throw new ApiError(500, 'VERIFICATION_FAILED', `Could not record verification: ${insertError.message}`);
+  if (insertError) {
+    logSupabaseError('decideVerification', insertError);
+    throw new ApiError(500, 'VERIFICATION_FAILED', `Could not record verification: ${insertError.message}`);
+  }
 
   const patch: Record<string, unknown> = {
     verification_status: decision,
@@ -212,7 +224,10 @@ export async function decideVerification(
     .eq('user_id', technicianId)
     .select()
     .single();
-  if (error || !data) throw new ApiError(500, 'VERIFICATION_FAILED', 'Could not update technician profile');
+  if (error || !data) {
+    if (error) logSupabaseError('decideVerification', error);
+    throw new ApiError(500, 'VERIFICATION_FAILED', 'Could not update technician profile');
+  }
 
   if (decision === 'approved') {
     await supabaseAdmin.from('wallets').upsert({ technician_id: technicianId }, { onConflict: 'technician_id' });
@@ -382,6 +397,7 @@ export async function searchNearby(
       continue;
     }
     if (!/does not exist|42883|PGRST202/i.test(`${error.code ?? ''} ${error.message}`)) {
+      logSupabaseError('searchNearby', error);
       throw new ApiError(500, 'NEARBY_SEARCH_FAILED', `Nearby search failed: ${error.message}`);
     }
     // Function missing (migration 007 not applied yet): fall through to the fallback below.
@@ -395,7 +411,10 @@ export async function searchNearby(
       'technician_id, location, technician_profiles!inner(verification_status, availability, city), profiles!technician_locations_technician_id_fkey(full_name)',
     )
     .eq('is_online', true);
-  if (candError) throw new ApiError(500, 'NEARBY_SEARCH_FAILED', `Nearby search failed: ${candError.message}`);
+  if (candError) {
+    logSupabaseError('searchNearby', candError);
+    throw new ApiError(500, 'NEARBY_SEARCH_FAILED', `Nearby search failed: ${candError.message}`);
+  }
 
   const eligible: { tech: NearbyTechnician; distanceKm: number }[] = [];
   for (const row of (candidates ?? []) as unknown as CandidateRow[]) {

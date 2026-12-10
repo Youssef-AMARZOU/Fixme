@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { notify } from './notification.service';
 
@@ -66,7 +66,10 @@ export async function listTechnicianReviews(
     .eq('technician_id', technicianId)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'REVIEW_LIST_FAILED', 'Could not list reviews');
+  if (error) {
+    logSupabaseError('listTechnicianReviews', error);
+    throw new ApiError(500, 'REVIEW_LIST_FAILED', 'Could not list reviews');
+  }
   const rows = (data ?? []) as Record<string, unknown>[];
   // Average over the returned page is misleading when paginated;
   // compute it over all reviews for this technician.
@@ -88,6 +91,9 @@ export async function listMyReviews(
     .eq('client_id', clientId)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'REVIEW_LIST_FAILED', 'Could not list reviews');
+  if (error) {
+    logSupabaseError('listMyReviews', error);
+    throw new ApiError(500, 'REVIEW_LIST_FAILED', 'Could not list reviews');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { getSettings, invalidateSettingsCache, type Settings } from './settings.service';
 import { logAdminAction } from './adminLog.service';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
@@ -17,7 +17,10 @@ export interface DashboardStats {
 
 async function countRows(table: string): Promise<number> {
   const { count, error } = await supabaseAdmin.from(table).select('id', { count: 'exact', head: true });
-  if (error) throw new ApiError(500, 'DASHBOARD_FAILED', `Could not load dashboard stats: ${error.message}`);
+  if (error) {
+    logSupabaseError('countRows', error);
+    throw new ApiError(500, 'DASHBOARD_FAILED', `Could not load dashboard stats: ${error.message}`);
+  }
   return count ?? 0;
 }
 
@@ -81,7 +84,10 @@ export async function listDebtors(
     .gt('commission_debt', 0)
     .order('commission_debt', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'DEBTOR_LIST_FAILED', 'Could not list debtors');
+  if (error) {
+    logSupabaseError('listDebtors', error);
+    throw new ApiError(500, 'DEBTOR_LIST_FAILED', 'Could not list debtors');
+  }
   const rows = (data ?? []) as Record<string, unknown>[];
   for (const row of rows) {
     const { data: txs } = await supabaseAdmin
@@ -104,7 +110,10 @@ export async function listAdminLogs(
     .select('*', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'ADMIN_LOG_LIST_FAILED', 'Could not list admin activity logs');
+  if (error) {
+    logSupabaseError('listAdminLogs', error);
+    throw new ApiError(500, 'ADMIN_LOG_LIST_FAILED', 'Could not list admin activity logs');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -168,7 +177,10 @@ export async function updateSettings(adminId: string, patch: SettingsPatch): Pro
       .from('platform_settings')
       .update({ value, updated_by: adminId })
       .eq('key', key);
-    if (error) throw new ApiError(500, 'SETTINGS_UPDATE_FAILED', `Could not update setting ${key}: ${error.message}`);
+    if (error) {
+      logSupabaseError('updateSettings', error);
+      throw new ApiError(500, 'SETTINGS_UPDATE_FAILED', `Could not update setting ${key}: ${error.message}`);
+    }
   }
   invalidateSettingsCache();
   const after = await getSettings();

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { getSettings } from './settings.service';
 import { isEligibleForNewRequests } from './wallet.service';
@@ -22,7 +22,10 @@ async function getOfferRow(id: string): Promise<OfferRow> {
 /** Marks every pending offer past its expiry as 'expired'. Runs before offer reads and on accept. */
 export async function expireOffers(): Promise<number> {
   const { data, error } = await supabaseAdmin.rpc('expire_offers');
-  if (error) throw new ApiError(500, 'OFFER_EXPIRY_FAILED', `Could not expire offers: ${error.message}`);
+  if (error) {
+    logSupabaseError('expireOffers', error);
+    throw new ApiError(500, 'OFFER_EXPIRY_FAILED', `Could not expire offers: ${error.message}`);
+  }
   return (data as number) ?? 0;
 }
 
@@ -119,7 +122,10 @@ export async function listOffersForRequest(
   // A technician sees only their own offer; the client and admins see all.
   if (role === 'technician' && !isOwner) query = query.eq('technician_id', userId);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'OFFER_LIST_FAILED', 'Could not list offers');
+  if (error) {
+    logSupabaseError('listOffersForRequest', error);
+    throw new ApiError(500, 'OFFER_LIST_FAILED', 'Could not list offers');
+  }
   return paginatedResponse((data ?? []) as OfferRow[], count ?? 0, pagination);
 }
 
@@ -133,7 +139,10 @@ export async function listMyOffers(
   let query = supabaseAdmin.from('offers').select('*', { count: 'exact' }).eq('technician_id', technicianId);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'OFFER_LIST_FAILED', 'Could not list offers');
+  if (error) {
+    logSupabaseError('listMyOffers', error);
+    throw new ApiError(500, 'OFFER_LIST_FAILED', 'Could not list offers');
+  }
   return paginatedResponse((data ?? []) as OfferRow[], count ?? 0, pagination);
 }
 

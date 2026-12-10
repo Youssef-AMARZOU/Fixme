@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { getSettings } from './settings.service';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
@@ -78,7 +78,10 @@ export async function listTransactions(
     .order('created_at', { ascending: false })
     .range(from, to);
 
-  if (error) throw new ApiError(500, 'WALLET_READ_FAILED', 'Could not load wallet transactions');
+  if (error) {
+    logSupabaseError('listTransactions', error);
+    throw new ApiError(500, 'WALLET_READ_FAILED', 'Could not load wallet transactions');
+  }
   return paginatedResponse((data ?? []) as WalletTransaction[], count ?? 0, pagination);
 }
 

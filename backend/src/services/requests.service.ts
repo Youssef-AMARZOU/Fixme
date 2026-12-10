@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { chargeCommission, isEligibleForNewRequests } from './wallet.service';
 import { notify } from './notification.service';
@@ -144,7 +144,10 @@ export async function listMyRequests(
   let query = supabaseAdmin.from('repair_requests').select('*', { count: 'exact' }).eq('client_id', clientId);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  if (error) {
+    logSupabaseError('listMyRequests', error);
+    throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  }
   return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
 }
 
@@ -174,7 +177,10 @@ export async function listSearchableRequests(
     .in('status', ['searching', 'offers_received'])
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  if (error) {
+    logSupabaseError('listSearchableRequests', error);
+    throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  }
   return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
 }
 
@@ -203,7 +209,10 @@ export async function listAllRequests(
     query = query.in('accepted_offer_id', ids);
   }
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  if (error) {
+    logSupabaseError('listAllRequests', error);
+    throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  }
   return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
 }
 
@@ -232,7 +241,10 @@ export async function listAssignedRequests(
     .in('accepted_offer_id', ids);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  if (error) {
+    logSupabaseError('listAssignedRequests', error);
+    throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
+  }
   return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
 }
 
@@ -493,7 +505,10 @@ export async function listRequestImages(
     .select('*')
     .eq('request_id', requestId)
     .order('created_at', { ascending: true });
-  if (error) throw new ApiError(500, 'IMAGE_LIST_FAILED', 'Could not list images');
+  if (error) {
+    logSupabaseError('listRequestImages', error);
+    throw new ApiError(500, 'IMAGE_LIST_FAILED', 'Could not list images');
+  }
   const images: Record<string, unknown>[] = [];
   for (const img of (data ?? []) as Record<string, unknown>[]) {
     const { data: signed } = await supabaseAdmin.storage

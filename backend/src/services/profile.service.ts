@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
@@ -50,7 +50,10 @@ export async function listProfiles(
     query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%`);
   }
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'PROFILE_LIST_FAILED', 'Could not list profiles');
+  if (error) {
+    logSupabaseError('listProfiles', error);
+    throw new ApiError(500, 'PROFILE_LIST_FAILED', 'Could not list profiles');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { getSettings } from './settings.service';
 import { approveRecharge, getWallet, listTransactions } from './wallet.service';
@@ -59,7 +59,10 @@ export async function listMyRecharges(
   let query = supabaseAdmin.from('recharge_requests').select('*', { count: 'exact' }).eq('technician_id', technicianId);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'RECHARGE_LIST_FAILED', 'Could not list recharge requests');
+  if (error) {
+    logSupabaseError('listMyRecharges', error);
+    throw new ApiError(500, 'RECHARGE_LIST_FAILED', 'Could not list recharge requests');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -71,7 +74,10 @@ export async function listAllRecharges(
   let query = supabaseAdmin.from('recharge_requests').select('*', { count: 'exact' });
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'RECHARGE_LIST_FAILED', 'Could not list recharge requests');
+  if (error) {
+    logSupabaseError('listAllRecharges', error);
+    throw new ApiError(500, 'RECHARGE_LIST_FAILED', 'Could not list recharge requests');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 

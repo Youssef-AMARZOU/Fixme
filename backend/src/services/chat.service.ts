@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { notify } from './notification.service';
 
@@ -79,7 +79,10 @@ export async function listMyConversations(
     .or(`client_id.eq.${userId},technician_id.eq.${userId}`)
     .order('updated_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'CONVERSATION_LIST_FAILED', 'Could not list conversations');
+  if (error) {
+    logSupabaseError('listMyConversations', error);
+    throw new ApiError(500, 'CONVERSATION_LIST_FAILED', 'Could not list conversations');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -97,7 +100,10 @@ export async function listMessages(
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true })
     .range(from, to);
-  if (error) throw new ApiError(500, 'MESSAGE_LIST_FAILED', 'Could not list messages');
+  if (error) {
+    logSupabaseError('listMessages', error);
+    throw new ApiError(500, 'MESSAGE_LIST_FAILED', 'Could not list messages');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -137,6 +143,9 @@ export async function markConversationRead(conversationId: string, userId: strin
     .neq('sender_id', userId)
     .is('read_at', null)
     .select('id');
-  if (error) throw new ApiError(500, 'MESSAGE_READ_FAILED', 'Could not mark messages as read');
+  if (error) {
+    logSupabaseError('markConversationRead', error);
+    throw new ApiError(500, 'MESSAGE_READ_FAILED', 'Could not mark messages as read');
+  }
   return { updated: (data ?? []).length };
 }

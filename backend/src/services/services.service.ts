@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError } from '../utils/errors';
+import { ApiError, logSupabaseError } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export interface ServiceInput {
@@ -39,7 +39,10 @@ export async function listMyServices(
     .eq('technician_id', technicianId);
   if (active !== undefined) query = query.eq('active', active);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
-  if (error) throw new ApiError(500, 'SERVICE_LIST_FAILED', 'Could not list services');
+  if (error) {
+    logSupabaseError('listMyServices', error);
+    throw new ApiError(500, 'SERVICE_LIST_FAILED', 'Could not list services');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }
 
@@ -116,7 +119,10 @@ export async function deleteService(technicianId: string, serviceId: string): Pr
     throw ApiError.forbidden('You can only delete your own services');
   }
   const { error } = await supabaseAdmin.from('services').delete().eq('id', serviceId);
-  if (error) throw new ApiError(500, 'SERVICE_DELETE_FAILED', 'Could not delete service');
+  if (error) {
+    logSupabaseError('deleteService', error);
+    throw new ApiError(500, 'SERVICE_DELETE_FAILED', 'Could not delete service');
+  }
 }
 
 /** Services of one technician (detail page). Only active services of approved technicians are shown to other users. */
@@ -140,6 +146,9 @@ export async function listTechnicianServices(
     .eq('active', true)
     .order('created_at', { ascending: false })
     .range(from, to);
-  if (error) throw new ApiError(500, 'SERVICE_LIST_FAILED', 'Could not list services');
+  if (error) {
+    logSupabaseError('listTechnicianServices', error);
+    throw new ApiError(500, 'SERVICE_LIST_FAILED', 'Could not list services');
+  }
   return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
 }

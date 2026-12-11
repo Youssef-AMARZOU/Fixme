@@ -10,9 +10,16 @@ export function createApp(): Express {
   const app = express();
 
   app.use(helmet());
+  // CORS: FRONTEND_URL is a comma-separated allowlist of site
+  // origins, or '*' to reflect any origin. The API authenticates
+  // with Bearer tokens (no ambient cookies), so reflecting the
+  // origin does not weaken auth — it only lets the deployed
+  // frontend reach the API from its real domain. Tighten
+  // FRONTEND_URL to the production domain once it is known.
+  const corsOrigins = env.FRONTEND_URL.split(',').map((o) => o.trim());
   app.use(
     cors({
-      origin: env.FRONTEND_URL.split(',').map((o) => o.trim()),
+      origin: corsOrigins.includes('*') ? true : corsOrigins,
       credentials: true,
     }),
   );

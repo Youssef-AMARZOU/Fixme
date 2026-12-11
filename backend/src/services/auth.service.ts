@@ -152,8 +152,14 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
       // the token. FRONTEND_URL is the deployed site in production
       // (set it in Render env); localhost is only the local-dev
       // default. The Supabase dashboard Site URL must match, or
-      // Supabase falls back to its own Site URL setting.
-      emailRedirectTo: `${env.FRONTEND_URL.split(',')[0].replace(/\/$/, '')}/#/verified`,
+      // Supabase falls back to its own Site URL setting. When
+      // FRONTEND_URL is '*' (CORS reflect-any), no redirect is
+      // sent and Supabase uses its Site URL.
+      ...(env.FRONTEND_URL.split(',')[0].trim().startsWith('http')
+        ? {
+            emailRedirectTo: `${env.FRONTEND_URL.split(',')[0].trim().replace(/\/$/, '')}/#/verified`,
+          }
+        : {}),
     },
   });
   if (error || !data.user) {

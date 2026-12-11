@@ -30,6 +30,20 @@ frontend not wired yet). Route count is now **84** (was 75). Migration **008** a
   phone/validator unit test 17/17, dummy-env smoke test (health 200, admin signup 400, unauthenticated 401,
   unknown 404, no-env start refuses, init-admin wrong-email refuses). Nothing here is claimed live-tested.
 
+## Status update — Audit fixes, migration 010 (2026-12-10, backend only — NOT run live yet)
+
+Route count is now **85** (was 84). Migration **010** created, not run live yet — run in the Supabase SQL Editor after 009.
+
+- **HIGH bug fixed:** re-signup with an existing email could delete the pre-existing Auth user via orphan cleanup. `signup()` now returns 409 `ACCOUNT_EXISTS` (generic message, nothing deleted) when the profiles row exists or the Auth user predates the call; cleanup only runs for accounts this call created. Guard unit-tested.
+- **Client phone now REQUIRED** at signup (was optional); client location added — `profiles.location` (geography Point) + `location_text` + `city`, accepted as `clientLocation` in signup and in `PATCH /auth/me` (lat/lng pair validation).
+- **Structured taxonomy:** `device_categories` (6 seeded) + `specialties` (21 seeded) + `technician_device_categories` + `technician_specialties` joins (RLS mirrors services). Signup/`PUT /technicians/me` accept `deviceCategories` (slugs), `specialties` (array; legacy string still accepted), `customSpecialties`; unknown specialty names go to `custom_specialties` instead of failing. New public route `GET /technicians/device-categories` (no auth) serves the registration form. Legacy `specialties` text column kept as a comma-joined copy.
+- **Technician service area:** `service_area_km` (>= 0) + `service_area_text` on `technician_profiles`; `city` now REQUIRED for technicians at signup.
+- **Services duplicate race closed:** unique index `services (technician_id, lower(trim(name)))` (exact duplicates removed first, earliest kept).
+- **complete-profile:** creates the missing `technician_profiles` row (pending/offline) for technicians when a phone is available — no more role-only technicians with nothing to approve.
+- **Verification guard:** `decideVerification` only accepts a `pending` technician; otherwise 409 `INVALID_VERIFICATION_STATE`.
+- **Tests:** `backend/tests/validators.test.ts` — 23/23 pass (`npm test`). Verification (no live Supabase): `tsc --noEmit` clean, `npm run build` ok, 85 routes, dummy-env smoke test (health 200, `/auth/me` 401, client-no-phone 400, bad-location 400, technician-no-city 400, admin-role 400, unknown 404), grep clean for secrets.
+- **Still to verify live (after 010 is applied):** migration 010 SQL on the real project; signup persistence of client location / categories / specialties; the 409 guard against a real duplicate email; `GET /technicians/device-categories` against real data. Frontend work for the new fields (map picker, category/specialty selectors) is a separate artifact edit — NOT done here.
+
 ## Status update — Signup persists technician profile + services (2026-12-09, 22:56 UTC)
 
 Fix for the frontend builder's audit finding: technician location/services collected at signup were only

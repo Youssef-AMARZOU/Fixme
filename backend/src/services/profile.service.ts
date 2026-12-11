@@ -3,10 +3,17 @@ import { ApiError, logSupabaseError } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
+import { isValidLatitude, isValidLongitude } from '../utils/geo';
+
 export interface UpdateProfileInput {
   fullName?: string;
   phone?: string | null;
   avatarUrl?: string | null;
+  /** Client location: latitude/longitude are a pair (both or neither). */
+  latitude?: number;
+  longitude?: number;
+  locationText?: string | null;
+  city?: string | null;
 }
 
 export async function getProfileById(id: string): Promise<Record<string, unknown>> {
@@ -16,10 +23,26 @@ export async function getProfileById(id: string): Promise<Record<string, unknown
 }
 
 export async function updateProfile(id: string, input: UpdateProfileInput): Promise<Record<string, unknown>> {
+  // Location is a pair: the validator enforces both-or-
+  // neither, but the service enforces it again (defense in
+  // depth) so no caller can store a half location.
+  const hasLat = input.latitude !== undefined;
+  const hasLng = input.longitude !== undefined;
+  if (hasLat !== hasLng) {
+    throw ApiError.badRequest('Latitude and longitude must be provided together', 'VALIDATION_ERROR');
+  }
+  if (hasLat && (!isValidLatitude(input.latitude as number) || !isValidLongitude(input.longitude as number))) {
+    throw ApiError.badRequest('Invalid coordinates', 'VALIDATION_ERROR');
+  }
   const patch: Record<string, unknown> = {};
   if (input.fullName !== undefined) patch.full_name = input.fullName;
   if (input.phone !== undefined) patch.phone = input.phone ? normalizePhone(input.phone) : null;
   if (input.avatarUrl !== undefined) patch.avatar_url = input.avatarUrl;
+  if (hasLat) {
+    patch.location = `SRID=4326;POINT(${input.longitude} ${input.latitude})`;
+  }
+  if (input.locationText !== undefined) patch.location_text = input.locationText;
+  if (input.city !== undefined) patch.city = input.city;
   if (Object.keys(patch).length === 0) return getProfileById(id);
 
   const { data, error } = await supabaseAdmin
@@ -132,6 +155,18 @@ export async function getUserDetail(id: string): Promise<Record<string, unknown>
       .eq('technician_id', id)
       .order('created_at', { ascending: false });
     detail.services = services ?? [];
+    const { data: catRows } = await supabaseAdmin
+      .from('technician_device_categories')
+      .select('device_categories!inner(slug)')
+      .eq('technician_id', id);
+    detail.deviceCategories = ((catRows ?? []) as unknown as { device_categories: { slug: string } }[]).map(
+      (r) => r.device_categories.slug,
+    );
+    const { data: specRows } = await supabaseAdmin
+      .from('technician_specialties')
+      .select('specialties!inner(name)')
+      .eq('technician_id', id);
+    detail.specialties = ((specRows ?? []) as unknown as { specialties: { name: string } }[]).map((r) => r.specialties.name);
   }
   return detail;
 }

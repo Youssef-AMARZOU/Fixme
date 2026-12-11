@@ -14,6 +14,11 @@ import * as servicesController from '../controllers/services.controller';
 
 export const techniciansRouter: Router = Router();
 
+// Public reference data for the registration form: device
+// categories with their seeded specialties (migration 010).
+// No auth required — the form needs it before signup.
+techniciansRouter.get('/device-categories', asyncHandler(techController.listDeviceCategories));
+
 // Public listing for the landing page: approved technicians
 // only, no phone numbers, no wallet data. No auth required —
 // this is the only technician endpoint a visitor may call.

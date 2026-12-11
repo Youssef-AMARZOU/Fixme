@@ -26,6 +26,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
+    "test": "SUPABASE_URL=https://example.supabase.co SUPABASE_ANON_KEY=test-anon-key SUPABASE_SERVICE_ROLE_KEY=test-service-key tsx --test tests/validators.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "init-admin": "tsx src/scripts/init-first-admin.ts"
   },

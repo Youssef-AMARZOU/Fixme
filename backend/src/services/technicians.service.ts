@@ -15,7 +15,12 @@ export interface TechnicianProfileInput {
   latitude?: number;
   longitude?: number;
   bio?: string;
-  specialties?: string;
+  /** Structured specialties (migration 010). A legacy string is accepted and treated as one item. */
+  specialties?: string[] | string;
+  customSpecialties?: string[];
+  deviceCategories?: string[];
+  serviceAreaKm?: number;
+  serviceAreaText?: string;
 }
 
 export interface NearbyTechnician {
@@ -28,13 +33,221 @@ export interface NearbyTechnician {
   reviewCount: number;
 }
 
+export interface DeviceCategoryWithSpecialties {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  specialties: { id: string; name: string }[];
+}
+
 const PUBLIC_TECHNICIAN_SELECT =
-  'user_id, phone, address, city, availability, verification_status, verified_at, created_at, bio, specialties, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+  'user_id, phone, address, city, location, availability, verification_status, verified_at, created_at, bio, specialties, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
 
 // Public listing (landing page): NO phone number — a visitor
 // must not be able to harvest technicians' phone numbers.
 const PUBLIC_LISTING_SELECT =
-  'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+  'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+
+/** Normalizes the specialties input to a trimmed, deduped string array. */
+function normalizeSpecialtyNames(input: string[] | string | undefined): string[] {
+  if (input === undefined) return [];
+  const list = Array.isArray(input) ? input : [input];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of list) {
+    const name = String(raw).trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out;
+}
+
+/**
+ * Reference data for the registration form: the six device
+ * categories (migration 010) with their seeded specialties.
+ * Public — no auth needed, no personal data.
+ */
+export async function listDeviceCategories(): Promise<DeviceCategoryWithSpecialties[]> {
+  const { data: categories, error: catError } = await supabaseAdmin
+    .from('device_categories')
+    .select('id, slug, name, sort_order')
+    .order('sort_order', { ascending: true });
+  if (catError) {
+    logSupabaseError('listDeviceCategories', catError);
+    throw new ApiError(500, 'CATEGORY_LIST_FAILED', 'Could not list device categories');
+  }
+  const { data: specialties, error: specError } = await supabaseAdmin
+    .from('specialties')
+    .select('id, name, category_id')
+    .order('name', { ascending: true });
+  if (specError) {
+    logSupabaseError('listDeviceCategories', specError);
+    throw new ApiError(500, 'CATEGORY_LIST_FAILED', 'Could not list specialties');
+  }
+  const byCategory = new Map<string, { id: string; name: string }[]>();
+  for (const row of (specialties ?? []) as { id: string; name: string; category_id: string }[]) {
+    const list = byCategory.get(row.category_id) ?? [];
+    list.push({ id: row.id, name: row.name });
+    byCategory.set(row.category_id, list);
+  }
+  return ((categories ?? []) as { id: string; slug: string; name: string; sort_order: number }[]).map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    sortOrder: c.sort_order,
+    specialties: byCategory.get(c.id) ?? [],
+  }));
+}
+
+/** Replaces the technician's device-category selection (empty array clears it). Returns how many were stored. */
+export async function setTechnicianCategories(technicianId: string, slugs: string[]): Promise<number> {
+  const { data: categories, error } = await supabaseAdmin
+    .from('device_categories')
+    .select('id, slug')
+    .in('slug', slugs);
+  if (error) {
+    logSupabaseError('setTechnicianCategories', error);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${error.message}`);
+  }
+  const { error: deleteError } = await supabaseAdmin
+    .from('technician_device_categories')
+    .delete()
+    .eq('technician_id', technicianId);
+  if (deleteError) {
+    logSupabaseError('setTechnicianCategories', deleteError);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${deleteError.message}`);
+  }
+  const rows = ((categories ?? []) as { id: string }[]).map((c) => ({
+    technician_id: technicianId,
+    category_id: c.id,
+  }));
+  if (rows.length > 0) {
+    const { error: insertError } = await supabaseAdmin.from('technician_device_categories').insert(rows);
+    if (insertError) {
+      logSupabaseError('setTechnicianCategories', insertError);
+      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${insertError.message}`);
+    }
+  }
+  return rows.length;
+}
+
+/**
+ * Replaces the technician's structured specialties.
+ * Names matching a seeded specialty (within the technician's
+ * chosen categories, or any category when none are chosen)
+ * are stored in technician_specialties; names that match
+ * nothing are stored in technician_profiles.custom_specialties
+ * instead of failing the signup — a technician must never
+ * lose their registration because they typed a specialty we
+ * did not seed. Explicit customSpecialties are merged in.
+ * Returns { stored, custom } counts.
+ */
+export async function setTechnicianSpecialties(
+  technicianId: string,
+  names: string[],
+  categorySlugs?: string[],
+  customNames?: string[],
+): Promise<{ stored: number; custom: number }> {
+  const normalized = normalizeSpecialtyNames(names);
+  const custom = normalizeSpecialtyNames(customNames);
+
+  // Resolve names against the seeded specialties. When the
+  // technician chose categories, only those categories count
+  // (a "Screen Replacement" for smartphones and one for
+  // computers are different rows); otherwise any category.
+  const { data: allSpecialties, error } = await supabaseAdmin
+    .from('specialties')
+    .select('id, name, device_categories!inner(slug)');
+  if (error) {
+    logSupabaseError('setTechnicianSpecialties', error);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${error.message}`);
+  }
+  const byName = new Map<string, { id: string; slug: string }[]>();
+  for (const row of ((allSpecialties ?? []) as unknown as {
+    id: string;
+    name: string;
+    device_categories: { slug: string };
+  }[])) {
+    const list = byName.get(row.name.toLowerCase()) ?? [];
+    list.push({ id: row.id, slug: row.device_categories.slug });
+    byName.set(row.name.toLowerCase(), list);
+  }
+  const matchedIds: string[] = [];
+  const unmatched: string[] = [];
+  for (const name of normalized) {
+    const candidates = (byName.get(name.toLowerCase()) ?? []).filter(
+      (c) => !categorySlugs || categorySlugs.length === 0 || categorySlugs.includes(c.slug),
+    );
+    if (candidates.length > 0) matchedIds.push(candidates[0].id);
+    else unmatched.push(name);
+  }
+
+  const { error: deleteError } = await supabaseAdmin
+    .from('technician_specialties')
+    .delete()
+    .eq('technician_id', technicianId);
+  if (deleteError) {
+    logSupabaseError('setTechnicianSpecialties', deleteError);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${deleteError.message}`);
+  }
+  if (matchedIds.length > 0) {
+    const { error: insertError } = await supabaseAdmin
+      .from('technician_specialties')
+      .insert(matchedIds.map((specialty_id) => ({ technician_id: technicianId, specialty_id })));
+    if (insertError) {
+      logSupabaseError('setTechnicianSpecialties', insertError);
+      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${insertError.message}`);
+    }
+  }
+
+  // Custom specialties = explicit customs + names that matched
+  // no seeded specialty. Merged with the ones already stored
+  // (a re-submit keeps earlier customs it did not re-send).
+  const { data: current } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('custom_specialties')
+    .eq('user_id', technicianId)
+    .maybeSingle();
+  const existingCustom = ((current as { custom_specialties?: string[] } | null)?.custom_specialties ?? []) as string[];
+  const mergedCustom = normalizeSpecialtyNames([...existingCustom, ...custom, ...unmatched]);
+  const { error: customError } = await supabaseAdmin
+    .from('technician_profiles')
+    .update({ custom_specialties: mergedCustom })
+    .eq('user_id', technicianId);
+  if (customError) {
+    logSupabaseError('setTechnicianSpecialties', customError);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save custom specialties: ${customError.message}`);
+  }
+  return { stored: matchedIds.length, custom: mergedCustom.length };
+}
+
+/** The technician's selected categories + structured specialties (for detail/profile screens). */
+export async function getTechnicianTaxonomy(
+  technicianId: string,
+): Promise<{ deviceCategories: string[]; specialties: string[]; customSpecialties: string[] }> {
+  const { data: catRows } = await supabaseAdmin
+    .from('technician_device_categories')
+    .select('device_categories!inner(slug)')
+    .eq('technician_id', technicianId);
+  const { data: specRows } = await supabaseAdmin
+    .from('technician_specialties')
+    .select('specialties!inner(name)')
+    .eq('technician_id', technicianId);
+  const { data: profile } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('custom_specialties')
+    .eq('user_id', technicianId)
+    .maybeSingle();
+  return {
+    deviceCategories: ((catRows ?? []) as unknown as { device_categories: { slug: string } }[]).map(
+      (r) => r.device_categories.slug,
+    ),
+    specialties: ((specRows ?? []) as unknown as { specialties: { name: string } }[]).map((r) => r.specialties.name),
+    customSpecialties: ((profile as { custom_specialties?: string[] } | null)?.custom_specialties ?? []) as string[],
+  };
+}
 
 /**
  * Creates or updates the caller's technician profile. A new
@@ -70,6 +283,11 @@ export async function upsertTechnicianProfile(
     .maybeSingle();
   const wasRejected = (existing as { verification_status?: string } | null)?.verification_status === 'rejected';
 
+  // The legacy `specialties` text column is kept as a
+  // comma-joined copy for backward compatibility (older
+  // readers); the structured joins are the source of truth.
+  const specialtyNames = normalizeSpecialtyNames(input.specialties);
+
   const { data, error } = await supabaseAdmin
     .from('technician_profiles')
     .upsert(
@@ -79,7 +297,9 @@ export async function upsertTechnicianProfile(
         address: input.address ?? null,
         city: input.city ?? null,
         bio: input.bio ?? null,
-        specialties: input.specialties ?? null,
+        specialties: specialtyNames.length > 0 ? specialtyNames.join(', ') : null,
+        ...(input.serviceAreaKm !== undefined ? { service_area_km: input.serviceAreaKm } : {}),
+        ...(input.serviceAreaText !== undefined ? { service_area_text: input.serviceAreaText } : {}),
         ...(location ? { location } : {}),
         ...(wasRejected
           ? { verification_status: 'pending', verified_at: null, verified_by: null }
@@ -100,6 +320,21 @@ export async function upsertTechnicianProfile(
       is_online: false,
     });
   }
+
+  // Structured taxonomy (migration 010). Only touched when
+  // the caller actually sent the field — an edit that omits
+  // deviceCategories must not wipe the stored selection.
+  if (input.deviceCategories !== undefined) {
+    await setTechnicianCategories(userId, input.deviceCategories);
+  }
+  if (input.specialties !== undefined || input.customSpecialties !== undefined) {
+    await setTechnicianSpecialties(
+      userId,
+      specialtyNames,
+      input.deviceCategories,
+      input.customSpecialties,
+    );
+  }
   return data as Record<string, unknown>;
 }
 
@@ -110,7 +345,10 @@ export async function getTechnicianProfile(userId: string): Promise<Record<strin
     .eq('user_id', userId)
     .single();
   if (error || !data) throw ApiError.notFound('Technician profile not found', 'TECHNICIAN_NOT_FOUND');
-  return data as Record<string, unknown>;
+  const taxonomy = await getTechnicianTaxonomy(userId);
+  const point = parsePoint((data as Record<string, unknown>).location as never);
+  const { location: _loc, ...rest } = data as Record<string, unknown>;
+  return { ...rest, latitude: point?.lat ?? null, longitude: point?.lng ?? null, ...taxonomy };
 }
 
 export async function listTechnicians(
@@ -127,7 +365,12 @@ export async function listTechnicians(
     logSupabaseError('listTechnicians', error);
     throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
   }
-  return paginatedResponse((data ?? []) as Record<string, unknown>[], count ?? 0, pagination);
+  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => {
+    const point = parsePoint(row.location as never);
+    const { location: _loc, ...rest } = row;
+    return { ...rest, latitude: point?.lat ?? null, longitude: point?.lng ?? null };
+  });
+  return paginatedResponse(rows, count ?? 0, pagination);
 }
 
 /** Lists technicians awaiting admin verification (pending first). */
@@ -200,6 +443,19 @@ export async function decideVerification(
     .eq('user_id', technicianId)
     .single();
   if (profileError || !profile) throw ApiError.notFound('Technician profile not found', 'TECHNICIAN_NOT_FOUND');
+
+  // Status-transition guard: only a technician currently
+  // 'pending' can be approved or rejected. Deciding twice on
+  // the same technician (or re-approving an already approved
+  // one) used to append a second verification row and flip
+  // verified_at/verified_by again — now it is a 409.
+  const currentStatus = (profile as { verification_status: string }).verification_status;
+  if (currentStatus !== 'pending') {
+    throw ApiError.conflict(
+      `Technician is already ${currentStatus} and cannot be ${decision}`,
+      'INVALID_VERIFICATION_STATE',
+    );
+  }
 
   const { error: insertError } = await supabaseAdmin.from('technician_verifications').insert({
     technician_id: technicianId,

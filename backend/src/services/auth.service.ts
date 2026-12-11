@@ -1,8 +1,9 @@
 import { supabaseAdmin, supabaseAnon } from '../config/supabase';
+import { env } from '../config/env';
 import { ApiError } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import type { UserRole } from '../middleware/auth';
-import { upsertTechnicianProfile } from './technicians.service';
+import { getTechnicianTaxonomy, upsertTechnicianProfile } from './technicians.service';
 import { createService, type ServiceInput } from './services.service';
 
 /** Roles public signup may create. 'admin' is never creatable here. */
@@ -23,7 +24,18 @@ export interface TechnicianProfileSignupInput {
   latitude?: number;
   longitude?: number;
   bio?: string;
-  specialties?: string;
+  specialties?: string[] | string;
+  customSpecialties?: string[];
+  deviceCategories?: string[];
+  serviceAreaKm?: number;
+  serviceAreaText?: string;
+}
+
+export interface ClientLocationInput {
+  latitude?: number;
+  longitude?: number;
+  locationText?: string;
+  city?: string;
 }
 
 export interface SignupInput {
@@ -32,6 +44,8 @@ export interface SignupInput {
   fullName: string;
   role: UserRole;
   phone?: string;
+  /** Client-only. Real coordinates (geolocation or manual map pick) + optional address/city. */
+  clientLocation?: ClientLocationInput;
   /**
    * Technician-only. Collected by the registration form and
    * persisted in this same signup flow (technician_profiles +
@@ -51,7 +65,33 @@ export interface SignupResult {
    * stored during signup; servicesStored is how many services
    * from the signup payload are now present for the technician.
    */
-  technicianProfile?: { stored: boolean; verificationStatus: 'pending'; servicesStored: number };
+  technicianProfile?: {
+    stored: boolean;
+    verificationStatus: 'pending';
+    servicesStored: number;
+    deviceCategoriesStored: number;
+    specialtiesStored: number;
+  };
+}
+
+/**
+ * Pre-existing account decision (exported for unit tests).
+ * An account pre-existed this signup call when a profiles
+ * row already exists for the userId, OR the Auth user was
+ * created before this call started (Supabase returns the
+ * existing user on a re-signup instead of erroring, so
+ * created_at is the giveaway). The 5s skew allowance covers
+ * clock differences between the app server and Supabase.
+ */
+export function isPreExistingAccount(
+  profileRow: unknown,
+  authUserCreatedAt: string | undefined,
+  callStartedAtMs: number,
+): boolean {
+  if (profileRow) return true;
+  if (!authUserCreatedAt) return false;
+  const createdAt = Date.parse(authUserCreatedAt);
+  return Number.isFinite(createdAt) && createdAt < callStartedAtMs - 5000;
 }
 
 /**
@@ -103,22 +143,66 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
   }
   const phone = input.phone ? normalizePhone(input.phone) : null;
 
+  const callStartedAt = Date.now();
   const { data, error } = await supabaseAnon.auth.signUp({
     email: input.email,
     password: input.password,
+    options: {
+      // Verification emails redirect here after Supabase confirms
+      // the token. FRONTEND_URL is the deployed site in production
+      // (set it in Render env); localhost is only the local-dev
+      // default. The Supabase dashboard Site URL must match, or
+      // Supabase falls back to its own Site URL setting.
+      emailRedirectTo: `${env.FRONTEND_URL.split(',')[0].replace(/\/$/, '')}/#/verified`,
+    },
   });
   if (error || !data.user) {
     throw ApiError.badRequest(error?.message ?? 'Signup failed', 'SIGNUP_FAILED');
   }
 
   const userId = data.user.id;
+
+  // --- Pre-existing account guard (HIGH bug fix) ---
+  // Supabase signUp does NOT error when the email already
+  // exists (it returns the existing user, to avoid account
+  // enumeration). The old code then ran the profile insert,
+  // which failed on the duplicate, and the catch block
+  // DELETED the Auth user — i.e. re-signing up with someone
+  // else's email destroyed their real account. Never again:
+  // if a profiles row already exists for this userId, or the
+  // Auth user predates this call, the account pre-existed and
+  // NOTHING is deleted. The caller gets a generic 409 telling
+  // them to check their inbox or use password recovery.
+  const { data: preExistingProfile } = await supabaseAdmin
+    .from('profiles')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (isPreExistingAccount(preExistingProfile, data.user.created_at, callStartedAt)) {
+    throw ApiError.conflict(
+      'An account with this email already exists. Check your inbox for the verification email or use password recovery.',
+      'ACCOUNT_EXISTS',
+    );
+  }
+
   try {
+    // Client location (migration 010): real coordinates from
+    // geolocation or a manual map pick, stored as PostGIS
+    // geography so nearby search can use them later.
+    const loc = input.clientLocation;
+    const clientLocation =
+      loc?.latitude !== undefined && loc?.longitude !== undefined
+        ? `SRID=4326;POINT(${loc.longitude} ${loc.latitude})`
+        : undefined;
     const { error: profileError } = await supabaseAdmin.from('profiles').insert({
       id: userId,
       role: input.role,
       full_name: input.fullName,
       phone,
       email_verified: Boolean(data.user.email_confirmed_at),
+      ...(clientLocation ? { location: clientLocation } : {}),
+      ...(loc?.locationText !== undefined ? { location_text: loc.locationText } : {}),
+      ...(loc?.city !== undefined ? { city: loc.city } : {}),
     });
     if (profileError) {
       throw ApiError.badRequest(`Account created but profile failed: ${profileError.message}`, 'PROFILE_CREATE_FAILED');
@@ -152,6 +236,10 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
         longitude: tech.longitude,
         bio: tech.bio,
         specialties: tech.specialties,
+        customSpecialties: tech.customSpecialties,
+        deviceCategories: tech.deviceCategories,
+        serviceAreaKm: tech.serviceAreaKm,
+        serviceAreaText: tech.serviceAreaText,
       });
       // Services are created idempotently by name
       // (services.service.createService), so a repeated signup
@@ -162,10 +250,17 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
         await createService(userId, service);
         servicesStored += 1;
       }
+      const taxonomy = await getTechnicianTaxonomy(userId);
       return {
         session: toSession(data.session, data.user),
         userId,
-        technicianProfile: { stored: true, verificationStatus: 'pending', servicesStored },
+        technicianProfile: {
+          stored: true,
+          verificationStatus: 'pending',
+          servicesStored,
+          deviceCategoriesStored: taxonomy.deviceCategories.length,
+          specialtiesStored: taxonomy.specialties.length,
+        },
       };
     }
 
@@ -178,6 +273,12 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
     // fix the input and retry with the same email instead of
     // hitting "user already exists" or leaving a technician
     // who is half-registered.
+    //
+    // This is safe ONLY because the pre-existing guard above
+    // already returned 409 for accounts that existed before
+    // this call — by the time we reach this catch, the Auth
+    // user was created by THIS signup, so deleting it cannot
+    // destroy someone else's account.
     await deleteAuthUserBestEffort(userId);
     if (err instanceof ApiError) throw err;
     throw ApiError.badRequest('Signup failed', 'SIGNUP_FAILED');
@@ -228,7 +329,10 @@ export async function ensureProfile(
     .select('*')
     .eq('id', userId)
     .single();
-  if (existing) return existing as Record<string, unknown>;
+  if (existing) {
+    await ensureTechnicianRow(userId, (existing as Record<string, unknown>).role as UserRole, phone);
+    return existing as Record<string, unknown>;
+  }
 
   const { data, error } = await supabaseAdmin
     .from('profiles')
@@ -238,7 +342,40 @@ export async function ensureProfile(
   if (error || !data) {
     throw ApiError.badRequest(`Could not create profile: ${error?.message ?? 'unknown error'}`, 'PROFILE_CREATE_FAILED');
   }
+  await ensureTechnicianRow(userId, safeRole, phone);
   return data as Record<string, unknown>;
+}
+
+/**
+ * Complete-profile fix: when the resulting role is
+ * technician, a technician_profiles row (pending, offline)
+ * must exist — otherwise the account is role-only and can
+ * never be verified, listed, or receive requests, and admin
+ * has nothing to approve. The row is created only when a
+ * phone is available (technician_profiles.phone is NOT NULL);
+ * without one there is nothing valid to store, and the row
+ * is created later by PUT /technicians/me instead.
+ */
+async function ensureTechnicianRow(userId: string, role: UserRole, phone?: string): Promise<void> {
+  if (role !== 'technician') return;
+  const { data: existingTech } = await supabaseAdmin
+    .from('technician_profiles')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (existingTech) return;
+  const techPhone = phone ? normalizePhone(phone) : null;
+  if (!techPhone) return;
+  const { error } = await supabaseAdmin.from('technician_profiles').insert({
+    user_id: userId,
+    phone: techPhone,
+  });
+  if (error) {
+    // The profile already exists; a missing technician row is
+    // recoverable later via PUT /technicians/me, so log and
+    // continue instead of failing complete-profile.
+    console.error('ensureProfile: could not create technician row:', error.message);
+  }
 }
 
 /** Syncs email_verified from Supabase Auth onto the profile. Returns the profile row. */

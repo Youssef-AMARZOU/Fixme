@@ -1,6 +1,31 @@
 # FixMe Backend + Supabase — Setup Status
 
-Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Management phase (2026-12-09). Updated: 2026-12-09.
+Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Management phase (2026-12-09) + Audit fixes (migration 010, 2026-12-10). Updated: 2026-12-10.
+
+## Audit fixes — DONE 2026-12-10 (backend only, migration 010 NOT run live yet)
+
+85 routes under `/api/v1` (was 84 — one new public route). Migration 010 created, **NOT run live yet — run in the Supabase SQL Editor after 009** (see "How to apply migration 010" below).
+
+- **HIGH bug fixed — re-signup could delete a real account:** Supabase `signUp` does not error on an existing email (it returns the existing user). The old catch block then deleted the Auth user on the failed profile insert, destroying the pre-existing account. `signup()` now checks first (profiles row exists, or the Auth user predates the call) and returns 409 `ACCOUNT_EXISTS` with a generic message, deleting nothing. Orphan cleanup now only ever runs for an Auth user this call actually created. Guard logic is unit-tested (`isPreExistingAccount`, 5 cases).
+- **Client phone is now REQUIRED** (was optional): `POST /auth/signup` for role `client` rejects a missing/invalid phone with 400. Client phone is stored normalized to `+212` like technicians'.
+- **Client location (migration 010):** `profiles` gains `location geography(Point, 4326)`, `location_text`, `city`. Signup accepts optional `clientLocation {latitude, longitude, locationText?, city?}` for clients (lat/lng are a pair — both or neither, validated ranges); `PATCH /auth/me` accepts the same fields. Coordinates are stored as PostGIS geography so nearby search can use them later.
+- **Device categories + structured specialties (migration 010):** new `device_categories` table seeded with the 6 brief categories, `specialties` table seeded with the 21 per-category specialties, `technician_device_categories` and `technician_specialties` join tables with RLS mirroring the services policies (owner manages own, approved technicians public to signed-in users, admin reads all). Signup/PATCH accept `deviceCategories` (slugs), `specialties` (array of names), `customSpecialties` (array); a legacy free-text `specialties` string is still accepted as a single-item array. Unknown specialty names do not fail signup — they land in `technician_profiles.custom_specialties`. The legacy `specialties` text column is kept (comma-joined copy) for backward compatibility. New public route `GET /technicians/device-categories` returns categories with their specialties for the registration form (no auth — the form needs it before signup).
+- **Technician service area (migration 010):** `technician_profiles` gains `service_area_km numeric CHECK (>= 0)`, `service_area_text`, `custom_specialties text[]`. `city` is now REQUIRED for technicians at signup. Accepted in signup `technicianProfile` and in `PUT /technicians/me`.
+- **Services duplicate race closed (migration 010):** unique index on `services (technician_id, lower(trim(name)))` — the application-level idempotency check could not close concurrent inserts. Exact duplicates are removed first (earliest row kept); no user data is otherwise touched.
+- **complete-profile fix:** when the resulting role is technician, a `technician_profiles` row (pending/offline) is now created if missing (requires a phone — `technician_profiles.phone` is NOT NULL; without one the row is created later by `PUT /technicians/me`). A technician can no longer end up role-only with nothing for an admin to approve.
+- **Verification decision guard:** `decideVerification` now only accepts a technician currently `pending`; approving/rejecting an already decided technician returns 409 `INVALID_VERIFICATION_STATE` instead of appending a second verification row.
+- **Signup response:** `technicianProfile` now also returns `deviceCategoriesStored` and `specialtiesStored` counts.
+- **frontend/.env.example:** `VITE_API_URL` now points at the production backend `https://fixme-backend-xpmx.onrender.com/api/v1` (localhost kept as a commented local-dev alternative).
+- **Tests:** `backend/tests/validators.test.ts` (new — the repo had no committed test files before; earlier "17/17" runs were ad-hoc) — 23/23 pass via `npm test` (node:test + tsx, dummy Supabase env vars set by the script). Covers client phone required, client location pair validation, technician city/GPS/categories, specialties string→array compat, and the pre-existing-account guard.
+- **Verification (no live Supabase):** `npx tsc --noEmit` clean; `npm run build` succeeds; route inventory from the built app: **85 routes**; dummy-env smoke test: health 200, `/auth/me` 401, client signup without phone 400, client signup with latitude-only location 400, technician signup without city 400, admin-role signup 400, unknown route 404; grep clean for secrets; `dist/` kept from the build (rebuilt by Render on deploy).
+- **NOT verified without live Supabase:** migration 010 SQL has not run against the real project; the new tables/columns/RLS policies, the signup persistence of client location / categories / specialties, the 409 guard against a real duplicate email, and `GET /technicians/device-categories` against real data all need the live Phase 5 retest after 010 is applied.
+
+### How to apply migration 010 (Supabase SQL Editor, after 009)
+
+1. Open the Supabase dashboard → SQL Editor → New query.
+2. Paste the full contents of `supabase/migrations/010_client_location_device_categories.sql` and Run.
+3. Verify with the queries at the bottom of the file: `profiles` has `location`/`location_text`/`city`; `technician_profiles` has `service_area_km`/`service_area_text`/`custom_specialties`; 6 device categories; 21 specialties; RLS on for all 4 new tables; the `services_technician_name_unique_idx` index exists.
+4. Deploy the backend (Render redeploys on push to `main`) — the code is backward compatible with the old schema ONLY for clients without a location; technician signup with the new fields requires 010 applied first (otherwise the insert fails with an unknown-column error and signup returns 400).
 
 ## Auth & account management phase — DONE 2026-12-09 (backend only, NOT live-tested yet)
 
@@ -21,8 +46,8 @@ Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Manage
   his own password; the script refuses unless no admin exists, the Auth user exists + is verified, and the
   profile is a client. It can never create a second admin. No password is seeded anywhere.
 - **Phone numbers:** validated + normalized server-side (`backend/src/utils/phone.ts`): Moroccan
-  06/07/+212 → `+2126XXXXXXXX` / `+2127XXXXXXXX`; other valid E.164 accepted. Required for technicians,
-  optional for clients. Unit-tested (17 cases, all pass — see below).
+  06/07/+212 → `+2126XXXXXXXX` / `+2127XXXXXXXX`; other valid E.164 accepted. Required for technicians
+  and — since the 2026-12-10 audit fix (migration 010) — also required for clients. Unit-tested (17 cases, all pass — see below).
 - **Email verification enforced server-side** in `requireAuth` (403 `EMAIL_NOT_VERIFIED`, with a
   re-check of Supabase Auth to avoid stale-flag lockout). Password recovery is Supabase Auth email only —
   the backend has NO reset-code endpoint and never issues on-screen codes.
@@ -68,9 +93,11 @@ Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Manage
 | `005_wallets_transactions_recharges_functions.sql` | `wallets` (balance ≥ 0, `commission_debt` ≥ 0), append-only `wallet_transactions`, `recharge_requests`, functions `charge_commission`, `approve_recharge`, `expire_offers`, `accept_offer`, `get_platform_setting` |
 | `006_rls_indexes_admin_logs_settings.sql` | `admin_activity_logs`, all indexes (FKs, composite, PostGIS GIST), RLS on every table, `platform_settings` seed, Storage buckets (`request-images`, `recharge-proofs`, `avatars`) + policies |
 | `007_nearby_search_function.sql` | **RUN LIVE 2026-12-09 and verified.** `search_nearby_technicians(lat, lng, radius_m, min_balance)` — PostGIS `ST_DWithin` / `ST_Distance`, eligibility (verified + online + wallet ≥ min + debt = 0) enforced in SQL, returns distance + review stats. Verification `select * from public.search_nearby_technicians(33.5731, -7.5898, 5000, 30)` returned Success, 0 rows — expected on an empty database. **Bug fixed during the run**: the original file set `search_path = public` only, hiding the `extensions` schema where Supabase installs PostGIS (error 42704 `type "geography" does not exist`); fixed to `search_path = public, extensions` with schema-qualified PostGIS calls. Do not revert that. The backend falls back to a bounding-box + haversine search if 007 has not been applied yet; run 007 in the SQL Editor for the production PostGIS path. |
-| `008_technician_services_profile_fields.sql` | **NOT run live yet.** `services` table (technician_id, name, device_types, price_from, description, active) + RLS (owner manages own; approved technicians' services readable by signed-in users; admin reads all); `bio` + `specialties` columns on `technician_profiles`; `location_text` on `repair_requests`. Run in the SQL Editor after 001–007; verification queries are at the bottom of the file. |
+| `008_technician_services_profile_fields.sql` | **RUN LIVE 2026-12-10 ~01:13 UTC by souda.** `services` table (technician_id, name, device_types, price_from, description, active) + RLS (owner manages own; approved technicians' services readable by signed-in users; admin reads all); `bio` + `specialties` columns on `technician_profiles`; `location_text` on `repair_requests`. Verification queries are at the bottom of the file. |
+| `009_service_role_grants.sql` | **RUN LIVE 2026-12-10 ~02:55 UTC by souda.** Grants `service_role` full access to all tables/sequences/functions in `public` + default privileges for future objects. Fixed the live 42501 `permission denied for table technician_profiles` on `GET /technicians/public`. Does not change any RLS policy. |
+| `010_client_location_device_categories.sql` | **NOT run live yet (created 2026-12-10).** `profiles.location` (geography Point) + `location_text` + `city`; `technician_profiles.service_area_km` + `service_area_text` + `custom_specialties`; `device_categories` (6 seeded) + `specialties` (21 seeded) + `technician_device_categories` + `technician_specialties` joins with RLS mirroring services; unique index `services (technician_id, lower(trim(name)))` (exact duplicates removed first, earliest kept). Run in the SQL Editor after 001–009; verification queries are at the bottom of the file. **Backend code using the new fields requires 010 applied — technician signup with categories/specialties fails (400) until then.** |
 
-Run migrations in the Supabase SQL Editor in order 001 → 007. Verification queries are at the bottom of 006.
+Run migrations in the Supabase SQL Editor in order 001 → 010. Verification queries are at the bottom of 006.
 
 ### Backend — `backend/` (all route modules implemented, 2026-12-09)
 

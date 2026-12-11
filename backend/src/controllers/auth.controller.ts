@@ -15,6 +15,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
     fullName: string;
     role: 'client' | 'technician';
     phone?: string;
+    clientLocation?: authService.ClientLocationInput;
     technicianProfile?: authService.TechnicianProfileSignupInput;
     services?: { name: string; deviceTypes?: string; priceFrom?: number; description?: string; active?: boolean }[];
   });
@@ -65,6 +66,7 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
   const profile = await profileService.updateProfile(user.id, req.body as {
     fullName?: string; phone?: string | null; avatarUrl?: string | null;
+    latitude?: number; longitude?: number; locationText?: string | null; city?: string | null;
   });
   res.status(200).json({ profile });
 }

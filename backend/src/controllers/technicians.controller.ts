@@ -11,9 +11,16 @@ export async function upsertMyProfile(req: Request, res: Response): Promise<void
   const user = requireUser(req);
   const profile = await techService.upsertTechnicianProfile(user.id, req.body as {
     phone: string; address?: string; city?: string; latitude?: number; longitude?: number;
-    bio?: string; specialties?: string;
+    bio?: string; specialties?: string[] | string; customSpecialties?: string[];
+    deviceCategories?: string[]; serviceAreaKm?: number; serviceAreaText?: string;
   });
   res.status(200).json({ profile });
+}
+
+/** Public reference data for the registration form: device categories with their seeded specialties. */
+export async function listDeviceCategories(_req: Request, res: Response): Promise<void> {
+  const categories = await techService.listDeviceCategories();
+  res.status(200).json({ data: categories });
 }
 
 export async function listPublicTechnicians(req: Request, res: Response): Promise<void> {

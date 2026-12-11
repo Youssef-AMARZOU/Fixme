@@ -11,15 +11,23 @@ export function createApp(): Express {
 
   app.use(helmet());
   // CORS: FRONTEND_URL is a comma-separated allowlist of site
-  // origins, or '*' to reflect any origin. The API authenticates
-  // with Bearer tokens (no ambient cookies), so reflecting the
-  // origin does not weaken auth — it only lets the deployed
-  // frontend reach the API from its real domain. Tighten
-  // FRONTEND_URL to the production domain once it is known.
+  // origins, or '*' to reflect any origin. A localhost-only value
+  // is the unconfigured placeholder (no production domain set
+  // yet), so it also reflects any origin — otherwise the deployed
+  // frontend can never reach the API until the env var is fixed
+  // by hand. The API authenticates with Bearer tokens (no ambient
+  // cookies), so reflecting the origin does not weaken auth.
+  // Tighten FRONTEND_URL to the production domain once it is
+  // known; a real domain value restores the strict allowlist.
   const corsOrigins = env.FRONTEND_URL.split(',').map((o) => o.trim());
+  const isLocalhostOrigin = (origin: string): boolean =>
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  const reflectAnyOrigin =
+    corsOrigins.includes('*') ||
+    (corsOrigins.length > 0 && corsOrigins.every(isLocalhostOrigin));
   app.use(
     cors({
-      origin: corsOrigins.includes('*') ? true : corsOrigins,
+      origin: reflectAnyOrigin ? true : corsOrigins,
       credentials: true,
     }),
   );

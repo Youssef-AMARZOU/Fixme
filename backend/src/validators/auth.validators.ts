@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { latitudeSchema, longitudeSchema } from './common';
+import { httpUrlSchema, latitudeSchema, longitudeSchema } from './common';
 import { isValidPhone, normalizePhone, PHONE_ERROR_MESSAGE } from '../utils/phone';
 import { createServiceSchema } from './services.validators';
 
@@ -238,7 +238,7 @@ export const updateProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
     phone: nullablePhoneSchema,
-    avatarUrl: z.string().url().nullable().optional(),
+    avatarUrl: httpUrlSchema.nullable().optional(),
     // Client location: coordinates are a pair (both or
     // neither), stored on profiles.location / location_text /
     // city so the client can be matched to nearby technicians.

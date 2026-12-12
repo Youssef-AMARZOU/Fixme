@@ -6,9 +6,9 @@
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.5",
     "helmet": "^7.1.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
-  "description": "FixMe backend \u2014 Node.js + Express + TypeScript, Supabase PostgreSQL. Clients, technicians and admin only; no Commercial role.",
+  "description": "FixMe backend — Node.js + Express + TypeScript, Supabase PostgreSQL. Clients, technicians and admin only; no Commercial role.",
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
@@ -26,7 +26,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
-    "test": "SUPABASE_URL=https://example.supabase.co SUPABASE_ANON_KEY=test-anon-key SUPABASE_SERVICE_ROLE_KEY=test-service-key tsx --test tests/validators.test.ts",
+    "test": "tsx --import ./tests/setup-env.ts --test tests/validators.test.ts tests/audit-fixes.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "init-admin": "tsx src/scripts/init-first-admin.ts"
   },

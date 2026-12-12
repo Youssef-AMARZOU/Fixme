@@ -18,21 +18,50 @@ export function logSupabaseError(context: string, error: unknown): void {
   });
 }
 
+/**
+ * Logs the real database error server-side and returns the
+ * public message to put in the API response instead, so no
+ * PostgREST/Postgres internals (constraint names, columns,
+ * SQL) reach the client.
+ */
+export function safeDbMessage(context: string, error: unknown, publicMessage: string): string {
+  logSupabaseError(context, error);
+  return publicMessage;
+}
+
+/** True when a Supabase/Postgres error is a unique violation on the given constraint. */
+export function isUniqueViolation(error: unknown, constraint?: string): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: unknown; message?: unknown; details?: unknown };
+  if (e.code !== '23505') return false;
+  if (!constraint) return true;
+  return `${String(e.message ?? '')} ${String(e.details ?? '')}`.includes(constraint);
+}
+
+export interface ApiErrorDetail {
+  /** Dotted path of the offending field, e.g. "technicianProfile.city". */
+  field: string;
+  message: string;
+}
+
 /** Application error with an HTTP status. Services throw this;
  * the error-handling middleware turns it into a JSON response.
  * Never leak stack traces or database internals to clients. */
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string;
+  /** Optional per-field details (validation errors) safe to show to the user. */
+  public readonly details?: ApiErrorDetail[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: ApiErrorDetail[]) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 
-  static badRequest(message: string, code = 'BAD_REQUEST'): ApiError {
-    return new ApiError(400, code, message);
+  static badRequest(message: string, code = 'BAD_REQUEST', details?: ApiErrorDetail[]): ApiError {
+    return new ApiError(400, code, message, details);
   }
 
   static unauthorized(message = 'Authentication required', code = 'UNAUTHORIZED'): ApiError {

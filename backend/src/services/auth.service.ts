@@ -1,6 +1,6 @@
-import { supabaseAdmin, supabaseAnon } from '../config/supabase';
+import { createAuthClient, supabaseAdmin } from '../config/supabase';
 import { env } from '../config/env';
-import { ApiError } from '../utils/errors';
+import { ApiError, isUniqueViolation, safeDbMessage } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import type { UserRole } from '../middleware/auth';
 import { getTechnicianTaxonomy, upsertTechnicianProfile } from './technicians.service';
@@ -144,7 +144,7 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
   const phone = input.phone ? normalizePhone(input.phone) : null;
 
   const callStartedAt = Date.now();
-  const { data, error } = await supabaseAnon.auth.signUp({
+  const { data, error } = await createAuthClient().auth.signUp({
     email: input.email,
     password: input.password,
     options: {
@@ -211,7 +211,8 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
       ...(loc?.city !== undefined ? { city: loc.city } : {}),
     });
     if (profileError) {
-      throw ApiError.badRequest(`Account created but profile failed: ${profileError.message}`, 'PROFILE_CREATE_FAILED');
+      if (isUniqueViolation(profileError, 'profiles_phone_unique')) throw ApiError.conflict('This phone number is already used by another account', 'PHONE_IN_USE');
+      throw ApiError.badRequest(safeDbMessage('auth: Account created but profile failed', profileError, 'Account created but profile failed'), 'PROFILE_CREATE_FAILED');
     }
 
     if (input.role === 'technician') {
@@ -292,7 +293,7 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
 }
 
 export async function login(email: string, password: string): Promise<AuthSession> {
-  const { data, error } = await supabaseAnon.auth.signInWithPassword({ email, password });
+  const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
   if (error || !data.session || !data.user) {
     throw ApiError.unauthorized(error?.message ?? 'Invalid email or password', 'LOGIN_FAILED');
   }
@@ -300,16 +301,33 @@ export async function login(email: string, password: string): Promise<AuthSessio
 }
 
 export async function refreshSession(refreshToken: string): Promise<AuthSession> {
-  const { data, error } = await supabaseAnon.auth.refreshSession({ refresh_token: refreshToken });
+  const { data, error } = await createAuthClient().auth.refreshSession({ refresh_token: refreshToken });
   if (error || !data.session || !data.user) {
     throw ApiError.unauthorized(error?.message ?? 'Invalid refresh token', 'REFRESH_FAILED');
   }
   return toSession(data.session, data.user) as AuthSession;
 }
 
+/**
+ * Revokes the CALLER's session (the refresh tokens behind the
+ * access token they sent). The access token itself stays
+ * cryptographically valid until it expires (Supabase JWTs are
+ * stateless), but it can no longer be refreshed.
+ *
+ * The previous implementation called signOut() on the shared
+ * server client, which never revoked the caller's token and
+ * could revoke whichever user had signed in last on that
+ * server instance. An empty/invalid token is a no-op: logging
+ * out must never fail on the client side.
+ */
 export async function logout(accessToken: string): Promise<void> {
-  await supabaseAnon.auth.signOut();
-  void accessToken;
+  const token = accessToken.trim();
+  if (!token) return;
+  const { error } = await supabaseAdmin.auth.admin.signOut(token, 'local');
+  if (error) {
+    // Expired / already-revoked tokens land here; nothing left to revoke.
+    console.warn('[FixMe] logout: session revoke skipped:', error.message);
+  }
 }
 
 /**
@@ -346,7 +364,8 @@ export async function ensureProfile(
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not create profile: ${error?.message ?? 'unknown error'}`, 'PROFILE_CREATE_FAILED');
+    if (isUniqueViolation(error, 'profiles_phone_unique')) throw ApiError.conflict('This phone number is already used by another account', 'PHONE_IN_USE');
+    throw ApiError.badRequest(safeDbMessage('auth: Could not create profile', error, 'Could not create profile'), 'PROFILE_CREATE_FAILED');
   }
   await ensureTechnicianRow(userId, safeRole, phone);
   return data as Record<string, unknown>;

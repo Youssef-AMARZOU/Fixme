@@ -1,10 +1,11 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { getSettings } from './settings.service';
 import { approveRecharge, getWallet, listTransactions } from './wallet.service';
 import { notify } from './notification.service';
 import { logAdminAction } from './adminLog.service';
+import { isOwnStoragePath } from '../validators/common';
 
 export interface CreateRechargeInput {
   amount: number;
@@ -25,6 +26,9 @@ export async function createRecharge(
   technicianId: string,
   input: CreateRechargeInput,
 ): Promise<Record<string, unknown>> {
+  if (input.proofStoragePath !== undefined && !isOwnStoragePath(input.proofStoragePath, technicianId)) {
+    throw ApiError.forbidden('Payment proof must be uploaded to your own storage folder', 'INVALID_STORAGE_PATH');
+  }
   const settings = await getSettings();
   if (input.amount < settings.min_recharge_dh) {
     throw ApiError.badRequest(
@@ -45,7 +49,7 @@ export async function createRecharge(
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not create recharge request: ${error?.message ?? 'unknown error'}`, 'RECHARGE_CREATE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('recharge: Could not create recharge request', error, 'Could not create recharge request'), 'RECHARGE_CREATE_FAILED');
   }
   return data as Record<string, unknown>;
 }
@@ -149,6 +153,11 @@ export async function getRechargeProofUrl(rechargeId: string, userId: string, ro
     throw ApiError.forbidden('You do not have access to this proof');
   }
   if (!recharge.proof_storage_path) throw ApiError.notFound('No proof attached to this recharge', 'NO_PROOF');
+  // Defense in depth (rows can be inserted through RLS too):
+  // only sign a proof inside the owning technician's folder.
+  if (!isOwnStoragePath(String(recharge.proof_storage_path), String(recharge.technician_id))) {
+    throw ApiError.forbidden('This proof file is not in the technician\'s storage folder', 'INVALID_STORAGE_PATH');
+  }
   const { data, error } = await supabaseAdmin.storage
     .from('recharge-proofs')
     .createSignedUrl(String(recharge.proof_storage_path), 3600);

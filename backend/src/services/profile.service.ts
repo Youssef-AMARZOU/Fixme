@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, isUniqueViolation, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
@@ -52,7 +52,8 @@ export async function updateProfile(id: string, input: UpdateProfileInput): Prom
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not update profile: ${error?.message ?? 'unknown error'}`, 'PROFILE_UPDATE_FAILED');
+    if (isUniqueViolation(error, 'profiles_phone_unique')) throw ApiError.conflict('This phone number is already used by another account', 'PHONE_IN_USE');
+    throw ApiError.badRequest(safeDbMessage('profile: Could not update profile', error, 'Could not update profile'), 'PROFILE_UPDATE_FAILED');
   }
   return data as Record<string, unknown>;
 }
@@ -69,8 +70,13 @@ export async function listProfiles(
   // find a user by the phone they registered with). The
   // search term is escaped for LIKE wildcards first.
   if (filters.search) {
-    const term = filters.search.replace(/[%_\\]/g, (c) => `\\${c}`);
-    query = query.or(`full_name.ilike.%${term}%,phone.ilike.%${term}%`);
+    // 1) escape LIKE wildcards so the term matches literally;
+    // 2) double-quote the value for PostgREST's or() syntax, so a
+    //    comma / parenthesis in the term cannot inject or break
+    //    filter conditions (quotes and backslashes escaped).
+    const likeTerm = filters.search.replace(/[%_\\]/g, (c) => `\\${c}`);
+    const quoted = `"%${likeTerm.replace(/["\\]/g, (c) => `\\${c}`)}%"`;
+    query = query.or(`full_name.ilike.${quoted},phone.ilike.${quoted}`);
   }
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
   if (error) {

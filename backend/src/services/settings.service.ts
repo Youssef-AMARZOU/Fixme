@@ -27,6 +27,13 @@ export const DEFAULT_SETTINGS: Settings = {
   offer_expiry_hours: 24,
 };
 
+/** Finite number (a stored jsonb number or numeric string), else the fallback. 0 is a valid value. */
+export function numberOr(value: unknown, fallback: number): number {
+  if (value === null || value === undefined || value === '') return fallback;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 let cached: { at: number; settings: Settings } | null = null;
 const CACHE_TTL_MS = 60_000;
 
@@ -47,15 +54,20 @@ export async function getSettings(): Promise<Settings> {
     settings[row.key as string] = row.value;
   }
 
+  // `Number(x) || default` treated a legitimate 0 as "missing":
+  // an admin setting min_wallet_balance_dh or commission_rate to
+  // 0 (both allowed by the validator) silently got 30 / 0.05
+  // here, while charge_commission() in the database used the
+  // real 0. Only fall back when the value is not a finite number.
   const parsed = {
-    nearby_min_technicians: Number(settings.nearby_min_technicians) || 3,
+    nearby_min_technicians: numberOr(settings.nearby_min_technicians, DEFAULT_SETTINGS.nearby_min_technicians),
     nearby_radii_km: Array.isArray(settings.nearby_radii_km)
-      ? (settings.nearby_radii_km as number[])
-      : [5, 10, 25, 50],
-    min_wallet_balance_dh: Number(settings.min_wallet_balance_dh) || 30,
-    min_recharge_dh: Number(settings.min_recharge_dh) || 30,
-    commission_rate: Number(settings.commission_rate) || 0.05,
-    offer_expiry_hours: Number(settings.offer_expiry_hours) || 24,
+      ? (settings.nearby_radii_km as unknown[]).map(Number).filter((r) => Number.isFinite(r) && r > 0)
+      : [...DEFAULT_SETTINGS.nearby_radii_km],
+    min_wallet_balance_dh: numberOr(settings.min_wallet_balance_dh, DEFAULT_SETTINGS.min_wallet_balance_dh),
+    min_recharge_dh: numberOr(settings.min_recharge_dh, DEFAULT_SETTINGS.min_recharge_dh),
+    commission_rate: numberOr(settings.commission_rate, DEFAULT_SETTINGS.commission_rate),
+    offer_expiry_hours: numberOr(settings.offer_expiry_hours, DEFAULT_SETTINGS.offer_expiry_hours),
   } satisfies Settings;
 
   cached = { at: Date.now(), settings: parsed };

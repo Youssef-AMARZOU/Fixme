@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { notify } from './notification.service';
 import { logAdminAction } from './adminLog.service';
@@ -38,7 +38,7 @@ export async function createReport(
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not create report: ${error?.message ?? 'unknown error'}`, 'REPORT_CREATE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('reports: Could not create report', error, 'Could not create report'), 'REPORT_CREATE_FAILED');
   }
   return data as Record<string, unknown>;
 }

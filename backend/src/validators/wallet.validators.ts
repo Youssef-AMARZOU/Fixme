@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { moneySchema } from './common';
+import { moneySchema, queryBooleanSchema, storagePathSchema } from './common';
 
 export const createRechargeSchema = z.object({
   amount: moneySchema,
   paymentMethod: z.enum(['cash', 'bank_transfer']),
   referenceNumber: z.string().trim().max(120).optional(),
-  proofStoragePath: z.string().trim().max(500).optional(),
+  proofStoragePath: storagePathSchema.optional(),
 });
 
 export const rechargeListQuerySchema = z.object({
@@ -56,13 +56,13 @@ export const settingsPatchSchema = z.object({
 
 export const aiAssistSchema = z.object({
   query: z.string().trim().min(1, 'Query is required').max(2000),
-  context: z.record(z.unknown()).optional(),
+  context: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const notificationListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  unreadOnly: z.coerce.boolean().optional(),
+  unreadOnly: queryBooleanSchema.optional(),
 });
 
 export const paginationQuerySchema = z.object({

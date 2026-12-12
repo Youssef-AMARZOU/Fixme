@@ -9,11 +9,12 @@ function requireUser(req: Request) {
 
 export async function listMyServices(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
-  const q = req.query as { page?: number; limit?: number; active?: string };
+  // `active` is already a boolean here (queryBooleanSchema in the validator).
+  const q = req.query as { page?: number; limit?: number; active?: boolean };
   const result = await servicesService.listMyServices(
     user.id,
     { page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) },
-    q.active === undefined ? undefined : q.active === 'true',
+    q.active,
   );
   res.status(200).json(result);
 }

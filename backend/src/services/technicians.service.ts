@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import { getSettings } from './settings.service';
 import { getWallet, isEligibleForNewRequests } from './wallet.service';
@@ -48,6 +48,11 @@ const PUBLIC_TECHNICIAN_SELECT =
 // must not be able to harvest technicians' phone numbers.
 const PUBLIC_LISTING_SELECT =
   'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+
+/** Escapes LIKE wildcards so a search term matches literally. */
+function escapeLike(term: string): string {
+  return term.replace(/[%_\\]/g, (c) => `\\${c}`);
+}
 
 /** Normalizes the specialties input to a trimmed, deduped string array. */
 function normalizeSpecialtyNames(input: string[] | string | undefined): string[] {
@@ -109,7 +114,7 @@ export async function setTechnicianCategories(technicianId: string, slugs: strin
     .in('slug', slugs);
   if (error) {
     logSupabaseError('setTechnicianCategories', error);
-    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${error.message}`);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save device categories', error, 'Could not save device categories'));
   }
   const { error: deleteError } = await supabaseAdmin
     .from('technician_device_categories')
@@ -117,7 +122,7 @@ export async function setTechnicianCategories(technicianId: string, slugs: strin
     .eq('technician_id', technicianId);
   if (deleteError) {
     logSupabaseError('setTechnicianCategories', deleteError);
-    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${deleteError.message}`);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save device categories', deleteError, 'Could not save device categories'));
   }
   const rows = ((categories ?? []) as { id: string }[]).map((c) => ({
     technician_id: technicianId,
@@ -127,7 +132,7 @@ export async function setTechnicianCategories(technicianId: string, slugs: strin
     const { error: insertError } = await supabaseAdmin.from('technician_device_categories').insert(rows);
     if (insertError) {
       logSupabaseError('setTechnicianCategories', insertError);
-      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save device categories: ${insertError.message}`);
+      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save device categories', insertError, 'Could not save device categories'));
     }
   }
   return rows.length;
@@ -162,7 +167,7 @@ export async function setTechnicianSpecialties(
     .select('id, name, device_categories!inner(slug)');
   if (error) {
     logSupabaseError('setTechnicianSpecialties', error);
-    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${error.message}`);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save specialties', error, 'Could not save specialties'));
   }
   const byName = new Map<string, { id: string; slug: string }[]>();
   for (const row of ((allSpecialties ?? []) as unknown as {
@@ -190,7 +195,7 @@ export async function setTechnicianSpecialties(
     .eq('technician_id', technicianId);
   if (deleteError) {
     logSupabaseError('setTechnicianSpecialties', deleteError);
-    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${deleteError.message}`);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save specialties', deleteError, 'Could not save specialties'));
   }
   if (matchedIds.length > 0) {
     const { error: insertError } = await supabaseAdmin
@@ -198,7 +203,7 @@ export async function setTechnicianSpecialties(
       .insert(matchedIds.map((specialty_id) => ({ technician_id: technicianId, specialty_id })));
     if (insertError) {
       logSupabaseError('setTechnicianSpecialties', insertError);
-      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save specialties: ${insertError.message}`);
+      throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save specialties', insertError, 'Could not save specialties'));
     }
   }
 
@@ -218,7 +223,7 @@ export async function setTechnicianSpecialties(
     .eq('user_id', technicianId);
   if (customError) {
     logSupabaseError('setTechnicianSpecialties', customError);
-    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', `Could not save custom specialties: ${customError.message}`);
+    throw new ApiError(500, 'TECHNICIAN_PROFILE_FAILED', safeDbMessage('technicians: Could not save custom specialties', customError, 'Could not save custom specialties'));
   }
   return { stored: matchedIds.length, custom: mergedCustom.length };
 }
@@ -310,7 +315,7 @@ export async function upsertTechnicianProfile(
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not save technician profile: ${error?.message ?? 'unknown error'}`, 'TECHNICIAN_PROFILE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('technicians: Could not save technician profile', error, 'Could not save technician profile'), 'TECHNICIAN_PROFILE_FAILED');
   }
 
   if (input.latitude !== undefined && input.longitude !== undefined) {
@@ -338,13 +343,39 @@ export async function upsertTechnicianProfile(
   return data as Record<string, unknown>;
 }
 
-export async function getTechnicianProfile(userId: string): Promise<Record<string, unknown>> {
+/** Who is asking — used to hide unapproved technicians from non-admins. */
+export interface TechnicianViewer {
+  id: string;
+  role: string;
+}
+
+/**
+ * A technician profile. Non-admin viewers may only see APPROVED
+ * technicians (or their own profile) — the same rule as the RLS
+ * policy "technician_profiles: approved are public to signed-in
+ * users". Pending / rejected technicians (and their phone,
+ * address and exact location) are visible to admins only.
+ * Calls without a viewer are trusted internal calls.
+ */
+export async function getTechnicianProfile(
+  userId: string,
+  viewer?: TechnicianViewer,
+): Promise<Record<string, unknown>> {
   const { data, error } = await supabaseAdmin
     .from('technician_profiles')
     .select(PUBLIC_TECHNICIAN_SELECT)
     .eq('user_id', userId)
     .single();
   if (error || !data) throw ApiError.notFound('Technician profile not found', 'TECHNICIAN_NOT_FOUND');
+  if (
+    viewer &&
+    viewer.role !== 'admin' &&
+    viewer.id !== userId &&
+    (data as { verification_status?: string }).verification_status !== 'approved'
+  ) {
+    // 404, not 403: do not reveal that an unapproved technician exists.
+    throw ApiError.notFound('Technician profile not found', 'TECHNICIAN_NOT_FOUND');
+  }
   const taxonomy = await getTechnicianTaxonomy(userId);
   const point = parsePoint((data as Record<string, unknown>).location as never);
   const { location: _loc, ...rest } = data as Record<string, unknown>;
@@ -354,11 +385,17 @@ export async function getTechnicianProfile(userId: string): Promise<Record<strin
 export async function listTechnicians(
   pagination: PaginationQuery,
   filters: { verificationStatus?: string; city?: string; availability?: string },
+  viewer?: TechnicianViewer,
 ): Promise<PaginatedResult<Record<string, unknown>>> {
   const { from, to } = pageRange(pagination);
+  // Non-admins only ever list approved technicians, whatever
+  // verificationStatus they ask for (a client must not be able
+  // to enumerate pending/rejected applicants and their phones).
+  const verificationStatus =
+    viewer && viewer.role !== 'admin' ? 'approved' : filters.verificationStatus;
   let query = supabaseAdmin.from('technician_profiles').select(PUBLIC_TECHNICIAN_SELECT, { count: 'exact' });
-  if (filters.verificationStatus) query = query.eq('verification_status', filters.verificationStatus);
-  if (filters.city) query = query.ilike('city', `%${filters.city}%`);
+  if (verificationStatus) query = query.eq('verification_status', verificationStatus);
+  if (filters.city) query = query.ilike('city', `%${escapeLike(filters.city)}%`);
   if (filters.availability) query = query.eq('availability', filters.availability);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
   if (error) {
@@ -395,7 +432,7 @@ export async function listPublicTechnicians(
     .from('technician_profiles')
     .select(PUBLIC_LISTING_SELECT, { count: 'exact' })
     .eq('verification_status', 'approved');
-  if (filters.city) query = query.ilike('city', `%${filters.city}%`);
+  if (filters.city) query = query.ilike('city', `%${escapeLike(filters.city)}%`);
   const { data, error, count } = await query.order('created_at', { ascending: false }).range(from, to);
   if (error) {
     logSupabaseError('listPublicTechnicians', error);
@@ -466,7 +503,7 @@ export async function decideVerification(
   });
   if (insertError) {
     logSupabaseError('decideVerification', insertError);
-    throw new ApiError(500, 'VERIFICATION_FAILED', `Could not record verification: ${insertError.message}`);
+    throw new ApiError(500, 'VERIFICATION_FAILED', safeDbMessage('technicians: Could not record verification', insertError, 'Could not record verification'));
   }
 
   const patch: Record<string, unknown> = {
@@ -523,7 +560,7 @@ export async function updateLocation(
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not update location: ${error?.message ?? 'unknown error'}`, 'LOCATION_FAILED');
+    throw ApiError.badRequest(safeDbMessage('technicians: Could not update location', error, 'Could not update location'), 'LOCATION_FAILED');
   }
   return data as Record<string, unknown>;
 }
@@ -654,7 +691,7 @@ export async function searchNearby(
     }
     if (!/does not exist|42883|PGRST202/i.test(`${error.code ?? ''} ${error.message}`)) {
       logSupabaseError('searchNearby', error);
-      throw new ApiError(500, 'NEARBY_SEARCH_FAILED', `Nearby search failed: ${error.message}`);
+      throw new ApiError(500, 'NEARBY_SEARCH_FAILED', safeDbMessage('technicians: Nearby search failed', error, 'Nearby search failed'));
     }
     // Function missing (migration 007 not applied yet): fall through to the fallback below.
     break;
@@ -669,7 +706,7 @@ export async function searchNearby(
     .eq('is_online', true);
   if (candError) {
     logSupabaseError('searchNearby', candError);
-    throw new ApiError(500, 'NEARBY_SEARCH_FAILED', `Nearby search failed: ${candError.message}`);
+    throw new ApiError(500, 'NEARBY_SEARCH_FAILED', safeDbMessage('technicians: Nearby search failed', candError, 'Nearby search failed'));
   }
 
   const eligible: { tech: NearbyTechnician; distanceKm: number }[] = [];

@@ -2664,6 +2664,20 @@ function AppInner() {
 
   const state = useQuery({ queryKey: ["state", userId, token], queryFn: () => api.getState({ viewerId: userId, token }) });
 
+  /* A stored session the server no longer accepts (password
+     reset, suspension, wiped demo data): drop it, so the app
+     does not keep a stale id that makes Back/forward treat the
+     visitor as signed in. The server reports who the token
+     really authenticated as `viewerId`. */
+  const staleSession = state.data != null && userId != null && state.data.viewerId !== userId;
+  useEffect(() => {
+    if (!staleSession) return;
+    localStorage.removeItem("fixme-user-id");
+    localStorage.removeItem("fixme-token");
+    setUserId(null);
+    setToken(null);
+  }, [staleSession]);
+
   // Favicon: the supplied logo image itself.
   useEffect(() => {
     for (const rel of ["icon", "apple-touch-icon"]) {
@@ -2854,7 +2868,10 @@ function AppInner() {
   }
 
   const data = state.data;
-  const me = userId != null ? data.users.find((u) => u.id === userId) : undefined;
+  // Signed in only when the server authenticated this exact user
+  // (see staleSession above) — never just because the id appears
+  // in the public technician list.
+  const me = userId != null && data.viewerId === userId ? data.users.find((u) => u.id === userId) : undefined;
 
   const toastEl = toastMsg ? (
     <div role="status" className="toast-enter fixed bottom-safe-offset-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-[var(--radius)] border-[1.5px] border-[var(--toast-ring)] bg-[var(--toast-bg)] px-5 py-3 text-center text-sm font-extrabold text-[var(--toast-text)] shadow-[var(--card-shadow-hover)] sm:bottom-6">

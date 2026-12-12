@@ -2,7 +2,7 @@
  * FixMe backend validator + signup-guard unit tests.
  *
  * Run: npm test
- * (The `test` script sets dummy Supabase env vars first —
+ * (tests/setup-env.ts sets dummy Supabase env vars first —
  * importing auth.service pulls in the env-validated Supabase
  * clients, which refuse to load without them. No network
  * call is made: these tests only exercise Zod schemas and

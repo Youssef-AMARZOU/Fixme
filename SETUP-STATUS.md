@@ -2,6 +2,21 @@
 
 Phase 4, Steps 1–6 (backend route modules implemented) + Auth & Account Management phase (2026-12-09) + Audit fixes (migration 010, 2026-12-10). Updated: 2026-12-10.
 
+## Full audit + fixes — 2026-12-12 (migration 011 NOT run live yet)
+
+**Action required:** run `supabase/migrations/011_rls_hardening.sql` in the Supabase SQL Editor (after 010), then the VERIFY queries at the bottom of the file. It changes no data and is safe to re-run.
+
+- **Migration 011 — RLS recursion (pre-existing bug in 006):** the `repair_requests` and `offers` policies referenced each other, so every signed-in (anon-key) query on requests / offers / request images failed with `42P17 infinite recursion`. Replaced by SECURITY DEFINER helpers with the same access rules.
+- **Migration 011 — privileged columns:** triggers stop signed-in users writing `profiles.role / account_status / email_verified`, `technician_profiles.verification_status`, request status / final price / accepted offer, offer status, recharge / report status directly through PostgREST; direct offer inserts are refused; `accept_offer / charge_commission / approve_recharge / expire_offers` are no longer executable by anon / authenticated. Backend (service_role) unaffected.
+- **Auth:** signup / login / refresh now use a fresh Supabase client per call (a shared client held the last user's session); logout now revokes the caller's own session (it used to call `signOut()` on the shared client).
+- **Authorization:** non-admins only see approved technicians (`GET /technicians`, `GET /technicians/:id`); request-image and recharge-proof paths must be inside the owner's storage folder (checked on attach and before signing URLs).
+- **Correctness:** `?unreadOnly=false` / `?active=false` were parsed as `true`; platform settings set to 0 fell back to defaults; admin dashboard counts were capped at 1000 rows; malformed JSON returned 500; empty request PATCH hit the database.
+- **API:** validation errors now include `error.details[] = { field, message }` and the first message as `error.message`; duplicate phone returns 409 `PHONE_IN_USE`; raw database errors are no longer returned to clients (logged server-side instead).
+- **Security dependency:** zod 3 → 4.6.7 (GHSA-mrhx-c7xc-m3w5). `npm audit --omit=dev`: 0 vulnerabilities.
+- **Proxy:** `trust proxy` is set in production (`TRUST_PROXY_HOPS`, default 1) so the auth rate limiter is per client, not shared by everyone behind Render's proxy.
+- **Demo frontend (`client/` + `server/`):** the app now signs out a stale stored session (a stale technician id used to appear signed in via the public technician list).
+- **Tests:** `npm test` (now cross-platform) — 47/47 pass. Migrations 001–011 verified on PGlite + PostGIS with attack / normal-access / full commission-flow checks (26/26).
+
 ## Audit fixes — DONE 2026-12-10 (backend only, migration 010 NOT run live yet)
 
 85 routes under `/api/v1` (was 84 — one new public route). Migration 010 created, **NOT run live yet — run in the Supabase SQL Editor after 009** (see "How to apply migration 010" below).

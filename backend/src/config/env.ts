@@ -22,8 +22,21 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   RAG_API_URL: z.string().url().optional(),
   RAG_API_KEY: z.string().optional(),
+  // Number of reverse-proxy hops in front of the app (Render =
+  // 1). Needed so req.ip is the real client IP: without it the
+  // auth rate limiter keys every visitor on the proxy's IP and
+  // one shared 30-per-15-min budget blocks everybody. Defaults
+  // to 1 in production, 0 (trust nothing) otherwise.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
-export const env: Env = envSchema.parse(process.env);
+// safeParse + a readable message: a missing secret should say
+// which variable is missing, not dump a raw ZodError.
+const parsedEnv = envSchema.safeParse(process.env);
+if (!parsedEnv.success) {
+  const lines = parsedEnv.error.issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`);
+  throw new Error(`Invalid backend environment configuration:\n${lines.join('\n')}`);
+}
+export const env: Env = parsedEnv.data;

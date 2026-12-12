@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { notify } from './notification.service';
 
@@ -43,7 +43,7 @@ export async function createReview(
     if (error.code === '23505') {
       throw ApiError.conflict('This repair has already been reviewed', 'DUPLICATE_REVIEW');
     }
-    throw ApiError.badRequest(`Could not create review: ${error.message}`, 'REVIEW_CREATE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('reviews: Could not create review', error, 'Could not create review'), 'REVIEW_CREATE_FAILED');
   }
   await notify({
     userId: technicianId,

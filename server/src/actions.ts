@@ -143,6 +143,13 @@ async function loadState(ctx: Ctx, viewerId: number | null, token: string | null
   );
   return {
     seeded: users.length > 0,
+    // The user this token actually authenticated (null when the
+    // token is missing, stale or suspended). The client must use
+    // this — not its stored id — to decide who is signed in:
+    // a stale technician id is still present in the public
+    // technician list, so looking it up there made an expired
+    // session look signed in.
+    viewerId: viewer ? viewer.id : null,
     stats: {
       customers: users.filter((u) => u.role === "customer").length,
       technicians: users.filter((u) => u.role === "technician").length,
@@ -173,6 +180,7 @@ async function loadState(ctx: Ctx, viewerId: number | null, token: string | null
 
 const stateResponse = z.object({
   seeded: z.boolean(),
+  viewerId: z.number().nullable(),
   stats: z.object({ customers: z.number(), technicians: z.number(), requests: z.number(), reviews: z.number() }),
   users: z.array(userOut),
   services: z.array(z.object({

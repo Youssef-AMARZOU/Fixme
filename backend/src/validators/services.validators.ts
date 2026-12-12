@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { queryBooleanSchema } from './common';
 
 // "Price from" may be 0 (free diagnosis / quote on request),
 // unlike a repair price which must be positive.
@@ -23,5 +24,5 @@ export const updateServiceSchema = z.object({
 export const serviceListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  active: z.coerce.boolean().optional(),
+  active: queryBooleanSchema.optional(),
 });

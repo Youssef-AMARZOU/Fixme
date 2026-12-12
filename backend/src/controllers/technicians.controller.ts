@@ -39,15 +39,18 @@ export async function getMyProfile(req: Request, res: Response): Promise<void> {
 }
 
 export async function getTechnician(req: Request, res: Response): Promise<void> {
-  const profile = await techService.getTechnicianProfile(String(req.params.id));
+  const user = requireUser(req);
+  const profile = await techService.getTechnicianProfile(String(req.params.id), { id: user.id, role: user.role });
   res.status(200).json({ profile });
 }
 
 export async function listTechnicians(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
   const q = req.query as { page?: number; limit?: number; verificationStatus?: string; city?: string; availability?: string };
   const result = await techService.listTechnicians(
     { page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) },
     { verificationStatus: q.verificationStatus, city: q.city, availability: q.availability },
+    { id: user.id, role: user.role },
   );
   res.status(200).json(result);
 }

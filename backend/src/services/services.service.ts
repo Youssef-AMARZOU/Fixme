@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export interface ServiceInput {
@@ -84,7 +84,7 @@ export async function createService(
     })
     .select()
     .single();
-  if (error || !data) throw ApiError.badRequest(`Could not create service: ${error?.message ?? 'unknown error'}`, 'SERVICE_CREATE_FAILED');
+  if (error || !data) throw ApiError.badRequest(safeDbMessage('services: Could not create service', error, 'Could not create service'), 'SERVICE_CREATE_FAILED');
   return data as Record<string, unknown>;
 }
 
@@ -109,7 +109,7 @@ export async function updateService(
     .eq('id', serviceId)
     .select()
     .single();
-  if (error || !data) throw ApiError.badRequest(`Could not update service: ${error?.message ?? 'unknown error'}`, 'SERVICE_UPDATE_FAILED');
+  if (error || !data) throw ApiError.badRequest(safeDbMessage('services: Could not update service', error, 'Could not update service'), 'SERVICE_UPDATE_FAILED');
   return data as Record<string, unknown>;
 }
 

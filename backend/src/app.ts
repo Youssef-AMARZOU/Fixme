@@ -9,6 +9,12 @@ import { apiRouter } from './routes';
 export function createApp(): Express {
   const app = express();
 
+  // Real client IP behind Render's proxy (see TRUST_PROXY_HOPS
+  // in config/env.ts) — required for per-IP rate limiting.
+  const proxyHops = env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : 0);
+  if (proxyHops > 0) app.set('trust proxy', proxyHops);
+  app.disable('x-powered-by');
+
   app.use(helmet());
   // CORS: FRONTEND_URL is a comma-separated allowlist of site
   // origins, or '*' to reflect any origin. A localhost-only value

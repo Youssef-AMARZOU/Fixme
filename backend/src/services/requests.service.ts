@@ -1,9 +1,10 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { chargeCommission, isEligibleForNewRequests } from './wallet.service';
 import { notify } from './notification.service';
 import { isValidLatitude, isValidLongitude } from '../utils/geo';
+import { isOwnStoragePath } from '../validators/common';
 
 export type RequestStatus =
   | 'pending' | 'searching' | 'offers_received' | 'offer_accepted'
@@ -126,7 +127,7 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
     .select()
     .single();
   if (error || !data) {
-    throw ApiError.badRequest(`Could not create repair request: ${error?.message ?? 'unknown error'}`, 'REQUEST_CREATE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('requests: Could not create repair request', error, 'Could not create repair request'), 'REQUEST_CREATE_FAILED');
   }
   return data as RequestRow;
 }
@@ -485,6 +486,13 @@ export async function addRequestImage(
 ): Promise<Record<string, unknown>> {
   const row = await getRequestRow(requestId);
   if (row.client_id !== clientId) throw ApiError.forbidden('Only the owning client can add images to this request');
+  // The file must live in the client's own Storage folder
+  // ("<client id>/…", the rule the Storage policies enforce on
+  // upload). Otherwise a client could register another user's
+  // object path here and receive a signed URL for it below.
+  if (!isOwnStoragePath(storagePath, clientId)) {
+    throw ApiError.forbidden('Images must be uploaded to your own storage folder', 'INVALID_STORAGE_PATH');
+  }
   const { data, error } = await supabaseAdmin
     .from('request_images')
     .insert({ request_id: requestId, storage_path: storagePath })
@@ -499,7 +507,7 @@ export async function listRequestImages(
   userId: string,
   role: string,
 ): Promise<{ images: Record<string, unknown>[] }> {
-  await assertCanReadRequest(requestId, userId, role);
+  const request = await assertCanReadRequest(requestId, userId, role);
   const { data, error } = await supabaseAdmin
     .from('request_images')
     .select('*')
@@ -511,9 +519,18 @@ export async function listRequestImages(
   }
   const images: Record<string, unknown>[] = [];
   for (const img of (data ?? []) as Record<string, unknown>[]) {
+    // Defense in depth: rows can also be inserted through RLS
+    // (request_images: owner manages), bypassing the check in
+    // addRequestImage. Only sign objects inside the request
+    // owner's folder; never mint a URL for anyone else's file.
+    const path = String(img.storage_path);
+    if (!isOwnStoragePath(path, request.client_id)) {
+      images.push({ ...img, signed_url: null });
+      continue;
+    }
     const { data: signed } = await supabaseAdmin.storage
       .from('request-images')
-      .createSignedUrl(String(img.storage_path), 3600);
+      .createSignedUrl(path, 3600);
     images.push({ ...img, signed_url: signed?.signedUrl ?? null });
   }
   return { images };

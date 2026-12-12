@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../config/supabase';
-import { ApiError, logSupabaseError } from '../utils/errors';
+import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { getSettings } from './settings.service';
 import { isEligibleForNewRequests } from './wallet.service';
@@ -24,7 +24,7 @@ export async function expireOffers(): Promise<number> {
   const { data, error } = await supabaseAdmin.rpc('expire_offers');
   if (error) {
     logSupabaseError('expireOffers', error);
-    throw new ApiError(500, 'OFFER_EXPIRY_FAILED', `Could not expire offers: ${error.message}`);
+    throw new ApiError(500, 'OFFER_EXPIRY_FAILED', safeDbMessage('offers: Could not expire offers', error, 'Could not expire offers'));
   }
   return (data as number) ?? 0;
 }
@@ -83,7 +83,7 @@ export async function createOffer(
     if (error.code === '23505') {
       throw ApiError.conflict('You already have a pending offer on this request', 'DUPLICATE_PENDING_OFFER');
     }
-    throw ApiError.badRequest(`Could not create offer: ${error.message}`, 'OFFER_CREATE_FAILED');
+    throw ApiError.badRequest(safeDbMessage('offers: Could not create offer', error, 'Could not create offer'), 'OFFER_CREATE_FAILED');
   }
 
   if (reqRow.status === 'searching') {

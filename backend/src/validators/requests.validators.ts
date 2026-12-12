@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { latitudeSchema, longitudeSchema, moneySchema } from './common';
+import { latitudeSchema, longitudeSchema, moneySchema, storagePathSchema } from './common';
 
 export const requestStatusSchema = z.enum([
   'pending', 'searching', 'offers_received', 'offer_accepted',
@@ -15,11 +15,15 @@ export const createRequestSchema = z.object({
   locationText: z.string().trim().max(300).optional(),
 });
 
-export const updateRequestSchema = z.object({
-  deviceModel: z.string().trim().max(120).optional(),
-  problemDescription: z.string().trim().min(10).max(2000).optional(),
-  locationText: z.string().trim().max(300).nullable().optional(),
-});
+export const updateRequestSchema = z
+  .object({
+    deviceModel: z.string().trim().max(120).optional(),
+    problemDescription: z.string().trim().min(10).max(2000).optional(),
+    locationText: z.string().trim().max(300).nullable().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'At least one field must be provided',
+  });
 
 export const adminRequestListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -40,7 +44,7 @@ export const proposeCompletionSchema = z.object({
 });
 
 export const addImageSchema = z.object({
-  storagePath: z.string().trim().min(1, 'Storage path is required').max(500),
+  storagePath: storagePathSchema,
 });
 
 export const createOfferSchema = z.object({

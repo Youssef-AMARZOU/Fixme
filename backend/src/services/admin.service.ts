@@ -15,61 +15,95 @@ export interface DashboardStats {
   reviews: { total: number };
 }
 
-async function countRows(table: string): Promise<number> {
-  const { count, error } = await supabaseAdmin.from(table).select('id', { count: 'exact', head: true });
+const REQUEST_STATUSES = [
+  'pending', 'searching', 'offers_received', 'offer_accepted',
+  'in_progress', 'completed', 'cancelled', 'disputed',
+] as const;
+
+/**
+ * Exact row count computed by the database (HEAD request).
+ * The previous dashboard downloaded every profile / request
+ * row and counted in JS; PostgREST caps a response at 1000
+ * rows by default, so every total silently stopped at 1000.
+ */
+async function countRows(
+  table: string,
+  filter?: { column: string; value: string | number | boolean; op?: 'eq' | 'gt' },
+): Promise<number> {
+  let query = supabaseAdmin.from(table).select('*', { count: 'exact', head: true });
+  if (filter) {
+    query = filter.op === 'gt' ? query.gt(filter.column, filter.value) : query.eq(filter.column, filter.value);
+  }
+  const { count, error } = await query;
   if (error) {
-    logSupabaseError('countRows', error);
-    throw new ApiError(500, 'DASHBOARD_FAILED', `Could not load dashboard stats: ${error.message}`);
+    logSupabaseError(`countRows(${table})`, error);
+    throw new ApiError(500, 'DASHBOARD_FAILED', 'Could not load dashboard stats');
   }
   return count ?? 0;
 }
 
-/** Admin dashboard aggregates. Counts only — no user data is exposed beyond what admins already see. */
+/** Admin dashboard figures. Every number is an exact database-side count. */
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const { data: profiles } = await supabaseAdmin.from('profiles').select('role');
-  const roles = (profiles ?? []) as { role: string }[];
-  const { data: requests } = await supabaseAdmin.from('repair_requests').select('status');
-  const reqRows = (requests ?? []) as { status: string }[];
-  const byStatus: Record<string, number> = {};
-  for (const r of reqRows) byStatus[r.status] = (byStatus[r.status] ?? 0) + 1;
+  const [
+    totalUsers, clients, technicians, admins,
+    totalRequests, statusCounts,
+    totalOffers, pendingOffers,
+    pendingVerifications, pendingRecharges, openReports,
+    techniciansWithDebt, totalReviews,
+  ] = await Promise.all([
+    countRows('profiles'),
+    countRows('profiles', { column: 'role', value: 'client' }),
+    countRows('profiles', { column: 'role', value: 'technician' }),
+    countRows('profiles', { column: 'role', value: 'admin' }),
+    countRows('repair_requests'),
+    Promise.all(REQUEST_STATUSES.map((status) => countRows('repair_requests', { column: 'status', value: status }))),
+    countRows('offers'),
+    countRows('offers', { column: 'status', value: 'pending' }),
+    countRows('technician_profiles', { column: 'verification_status', value: 'pending' }),
+    countRows('recharge_requests', { column: 'status', value: 'pending' }),
+    countRows('reports', { column: 'status', value: 'open' }),
+    countRows('wallets', { column: 'commission_debt', value: 0, op: 'gt' }),
+    countRows('reviews'),
+  ]);
 
-  const { count: pendingOffers } = await supabaseAdmin
-    .from('offers')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'pending');
-  const { count: pendingVerifications } = await supabaseAdmin
-    .from('technician_profiles')
-    .select('user_id', { count: 'exact', head: true })
-    .eq('verification_status', 'pending');
-  const { count: pendingRecharges } = await supabaseAdmin
-    .from('recharge_requests')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'pending');
-  const { count: openReports } = await supabaseAdmin
-    .from('reports')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'open');
-  const { data: wallets } = await supabaseAdmin.from('wallets').select('commission_debt');
-  const walletRows = (wallets ?? []) as { commission_debt: number }[];
-  const debtRows = walletRows.filter((w) => Number(w.commission_debt) > 0);
+  const byStatus: Record<string, number> = {};
+  REQUEST_STATUSES.forEach((status, i) => {
+    const n = statusCounts[i] ?? 0;
+    if (n > 0) byStatus[status] = n;
+  });
+
+  // Debt total: sum over indebted wallets only, paged so the
+  // 1000-row response cap cannot truncate the sum.
+  let totalCommissionDebtDh = 0;
+  const PAGE = 1000;
+  for (let from = 0; from < techniciansWithDebt; from += PAGE) {
+    const { data, error } = await supabaseAdmin
+      .from('wallets')
+      .select('commission_debt')
+      .gt('commission_debt', 0)
+      .order('technician_id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) {
+      logSupabaseError('getDashboardStats(debt)', error);
+      throw new ApiError(500, 'DASHBOARD_FAILED', 'Could not load dashboard stats');
+    }
+    for (const w of (data ?? []) as { commission_debt: number | string }[]) {
+      totalCommissionDebtDh += Number(w.commission_debt);
+    }
+  }
 
   return {
-    users: {
-      total: roles.length,
-      clients: roles.filter((r) => r.role === 'client').length,
-      technicians: roles.filter((r) => r.role === 'technician').length,
-      admins: roles.filter((r) => r.role === 'admin').length,
-    },
-    requests: { total: reqRows.length, byStatus },
-    offers: { total: await countRows('offers'), pending: pendingOffers ?? 0 },
-    pendingVerifications: pendingVerifications ?? 0,
-    pendingRecharges: pendingRecharges ?? 0,
-    openReports: openReports ?? 0,
+    users: { total: totalUsers, clients, technicians, admins },
+    requests: { total: totalRequests, byStatus },
+    offers: { total: totalOffers, pending: pendingOffers },
+    pendingVerifications,
+    pendingRecharges,
+    openReports,
     wallets: {
-      totalCommissionDebtDh: debtRows.reduce((sum, w) => sum + Number(w.commission_debt), 0),
-      techniciansWithDebt: debtRows.length,
+      totalCommissionDebtDh: Math.round(totalCommissionDebtDh * 100) / 100,
+      techniciansWithDebt,
     },
-    reviews: { total: await countRows('reviews') },
+    reviews: { total: totalReviews },
   };
 }
 
@@ -179,7 +213,7 @@ export async function updateSettings(adminId: string, patch: SettingsPatch): Pro
       .eq('key', key);
     if (error) {
       logSupabaseError('updateSettings', error);
-      throw new ApiError(500, 'SETTINGS_UPDATE_FAILED', `Could not update setting ${key}: ${error.message}`);
+      throw new ApiError(500, 'SETTINGS_UPDATE_FAILED', `Could not update setting ${key}`);
     }
   }
   invalidateSettingsCache();

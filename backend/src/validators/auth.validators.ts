@@ -219,6 +219,10 @@ export const signupSchema = z
     }
   });
 
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+});
+
 export const loginSchema = z.object({
   email: z.string().email('Invalid email'),
   password: z.string().min(1, 'Password is required'),

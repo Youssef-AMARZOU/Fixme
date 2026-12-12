@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { uuidParamSchema } from '../validators/common';
 import {
-  completeProfileSchema, loginSchema, refreshSchema, setAccountStatusSchema,
+  completeProfileSchema, loginSchema, refreshSchema, resendVerificationSchema, setAccountStatusSchema,
   setUserRoleSchema, signupSchema, updateProfileSchema, profileListQuerySchema,
 } from '../validators/auth.validators';
 import * as authController from '../controllers/auth.controller';
@@ -19,6 +19,7 @@ export const authRouter: Router = Router();
 // both enforce it). Password recovery is Supabase Auth email
 // only; this backend has NO reset-code endpoint by design.
 authRouter.post('/signup', validate({ body: signupSchema }), asyncHandler(authController.signup));
+authRouter.post('/resend-verification', validate({ body: resendVerificationSchema }), asyncHandler(authController.resendVerification));
 authRouter.post('/login', validate({ body: loginSchema }), asyncHandler(authController.login));
 authRouter.post('/refresh', validate({ body: refreshSchema }), asyncHandler(authController.refresh));
 authRouter.post('/logout', asyncHandler(authController.logout));

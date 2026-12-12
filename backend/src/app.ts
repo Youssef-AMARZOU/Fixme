@@ -44,6 +44,7 @@ export function createApp(): Express {
   app.use('/api/v1/auth/signup', authRateLimiter);
   app.use('/api/v1/auth/login', authRateLimiter);
   app.use('/api/v1/auth/refresh', authRateLimiter);
+  app.use('/api/v1/auth/resend-verification', authRateLimiter);
 
   app.use('/api/v1', apiRouter);
 

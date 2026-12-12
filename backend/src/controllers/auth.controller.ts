@@ -31,6 +31,12 @@ export async function signup(req: Request, res: Response): Promise<void> {
   });
 }
 
+export async function resendVerification(req: Request, res: Response): Promise<void> {
+  const { email } = req.body as { email: string };
+  await authService.resendVerification(email);
+  res.status(200).json({ message: 'Verification email sent. Please check your inbox and spam folder.' });
+}
+
 export async function login(req: Request, res: Response): Promise<void> {
   const { email, password } = req.body as { email: string; password: string };
   const session = await authService.login(email, password);

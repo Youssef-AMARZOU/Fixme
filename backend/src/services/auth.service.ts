@@ -292,6 +292,21 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
   }
 }
 
+/** Re-sends the Supabase signup confirmation email. */
+export async function resendVerification(email: string): Promise<void> {
+  const base = env.FRONTEND_URL.split(',')[0].trim();
+  const { error } = await createAuthClient().auth.resend({
+    type: 'signup',
+    email,
+    ...(base.startsWith('http')
+      ? { options: { emailRedirectTo: `${base.replace(/\/$/, '')}/#/verified` } }
+      : {}),
+  });
+  if (error) {
+    throw ApiError.badRequest(error.message || 'Could not resend verification email', 'RESEND_FAILED');
+  }
+}
+
 export async function login(email: string, password: string): Promise<AuthSession> {
   const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
   if (error || !data.session || !data.user) {

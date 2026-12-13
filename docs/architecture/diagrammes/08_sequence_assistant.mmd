@@ -1,0 +1,22 @@
+sequenceDiagram
+  actor C as Client
+  participant W as fixpert-chat.tsx
+  participant P as Proxy :3000
+  participant F as FastAPI :8000
+  participant M as Modèle (facultatif)
+  C->>W: message, photo éventuelle
+  W->>P: POST /chatbot/api/chat
+  P->>F: POST /api/chat
+  F->>F: masquage IMEI et données, garde-fous, FAQ
+  alt tarif vérifié connu
+    F-->>W: prix en MAD
+  else pas de tarif
+    opt clé disponible
+      F->>M: extraction (température 0, 90 tokens)
+      M-->>F: bloc de champs
+    end
+    F-->>W: proposition d'annonce, draft, extraction
+    C->>W: wakha
+    W->>F: même route avec draft et extraction
+    F-->>W: annonce prête, dossier_draft
+  end

@@ -1,0 +1,29 @@
+flowchart TB
+  subgraph Navigateur
+    UI["client/ : SPA React<br/>App.tsx"]
+    CHAT["fixpert-chat.tsx"]
+  end
+  subgraph Application["Application qui tourne (dev local : port 3000)"]
+    DEV["local-dev-server.ts<br/>fichiers, /actions, proxy /chatbot"]
+    ACT["server/src/actions.ts<br/>actions typées (RPC)"]
+    INF["Inférence de l'hébergeur<br/>page Assistant (assistantChat)"]
+    DB[("SQLite app.db<br/>Drizzle")]
+  end
+  subgraph Assistant["chatbot-backend/ (FastAPI, port 8000)"]
+    API["/api/chat, /chat/stream"]
+    RULES["Garde-fous, FAQ,<br/>textes fixes"]
+    EXT["llm_client.py<br/>extraction"]
+    DATA[("backend/data/*.jsonl")]
+  end
+  subgraph Cible["backend/ (Express) : non appelé par le client"]
+    EXP["routes, controllers, services<br/>/api/v1"]
+    PG[("Supabase PostgreSQL<br/>+ PostGIS + RLS")]
+  end
+  UI -->|"POST /actions"| DEV
+  CHAT -->|"POST /chatbot/api/chat"| DEV
+  DEV --> ACT --> DB
+  ACT -.-> INF
+  DEV -->|"POST /api/chat"| API
+  API --> RULES --> DATA
+  API -.-> EXT
+  EXP --> PG

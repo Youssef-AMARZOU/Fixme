@@ -1,0 +1,13 @@
+classDiagram
+  class users { +id +name +email +passwordHash +role +phone +location +verified +suspended }
+  class services { +id +technicianId +name +deviceTypes +priceFrom +active }
+  class requests { +id +customerId +category +brand +model +title +status +acceptedQuoteId +finalPrice }
+  class quotes { +id +requestId +technicianId +price +etaDays +status }
+  class reviews { +id +requestId +customerId +technicianId +rating }
+  class reports { +id +reporterId +subject +status }
+  users "1" --> "*" services : technicien
+  users "1" --> "*" requests : client
+  requests "1" --> "*" quotes
+  users "1" --> "*" quotes : technicien
+  requests "1" --> "*" reviews
+  users "1" --> "*" reports

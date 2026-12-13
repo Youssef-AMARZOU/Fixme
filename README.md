@@ -4,7 +4,11 @@
   <img src="docs/assets/fixme-logo.png" alt="FixMe" width="80" />
   <img src="docs/assets/boost-hub-logo.png" alt="Boost Hub" width="80" />
 
-  <h1>Fix<b>Me</b></h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fixme-title-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/fixme-title-light.svg" />
+    <img src="docs/assets/fixme-title-light.svg" alt="FixMe" height="72" />
+  </picture>
   <p><b>Un appareil en panne ?</b> <i>Réparons-le.</i></p>
   <p>Phones · Tablettes · PC — Prix vérifiés en MAD · Assistant IA « Fixpert »</p>
 
@@ -38,6 +42,7 @@ FixMe connects people who need electronic-device repairs with nearby repair tech
 |---|---|
 | **[README-UTILISATEUR.md](README-UTILISATEUR.md)** | Guide utilisateur : toutes les fonctionnalités avec captures d'écran |
 | **[README-TECHNIQUE.md](README-TECHNIQUE.md)** | Vue d'ensemble technique : architecture, langages, protocoles, design patterns, sécurité |
+| **[Dossier d'ingénierie système](docs/architecture/DOSSIER_INGENIERIE_SYSTEME.md)** | Diagrammes (contexte, cas d'utilisation, composants, déploiement, classes, séquences, états) + risques |
 
 ---
 

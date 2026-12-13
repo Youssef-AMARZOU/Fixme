@@ -66,6 +66,54 @@ Le dépôt contient **quatre briques applicatives distinctes** :
 
 Le **frontend de production** (`backend/` Express) communique avec **Supabase** (PostgreSQL) via l'API REST et expose les routes `/api/v1/*`.
 
+### 3.1 Diagrammes d'architecture
+
+> Dossier complet (sources Mermaid `.mmd`, SVG, PDF) : [docs/architecture/](docs/architecture/DOSSIER_INGENIERIE_SYSTEME.md)
+
+**Vue d'ensemble animée**
+
+![Architecture](docs/architecture/architecture.gif)
+
+**Contexte**
+
+![Contexte](docs/architecture/diagrammes/01_contexte.png)
+
+**Cas d'utilisation**
+
+![Cas d'utilisation](docs/architecture/diagrammes/02_cas_utilisation.png)
+
+**Composants**
+
+![Composants](docs/architecture/diagrammes/03_composants.png)
+
+**Déploiement**
+
+![Déploiement](docs/architecture/diagrammes/04_deploiement.png)
+
+**Modèle de données — application (SQLite)**
+
+![Classes application](docs/architecture/diagrammes/05_classes_application.png)
+
+**Modèle de données — cible (Supabase)**
+
+![Classes Supabase](docs/architecture/diagrammes/06_classes_supabase.png)
+
+**Séquence — devis**
+
+![Séquence devis](docs/architecture/diagrammes/07_sequence_devis.png)
+
+**Séquence — assistant Fixpert**
+
+![Séquence assistant](docs/architecture/diagrammes/08_sequence_assistant.png)
+
+**États d'une demande**
+
+![États demande](docs/architecture/diagrammes/09_etats_demande.png)
+
+**États — Supabase**
+
+![États Supabase](docs/architecture/diagrammes/10_etats_supabase.png)
+
 ---
 
 ## 4. Protocoles & Interfaces

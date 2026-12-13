@@ -1,0 +1,18 @@
+stateDiagram-v2
+  [*] --> pending
+  pending --> searching : publication
+  searching --> offers_received : premier devis
+  offers_received --> offer_accepted : acceptation
+  offer_accepted --> confirmed : technicien confirme
+  offer_accepted --> in_progress
+  confirmed --> in_progress
+  in_progress --> completed : prix confirmé des deux côtés
+  offer_accepted --> disputed
+  in_progress --> disputed
+  completed --> disputed
+  disputed --> in_progress
+  pending --> cancelled
+  searching --> cancelled
+  offers_received --> cancelled
+  offer_accepted --> cancelled
+  in_progress --> cancelled

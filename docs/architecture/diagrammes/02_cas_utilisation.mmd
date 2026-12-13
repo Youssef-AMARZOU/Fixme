@@ -1,0 +1,20 @@
+flowchart LR
+  C([Client])
+  T([Technicien])
+  A([Administrateur])
+  subgraph FixMe
+    U1(["S'inscrire et se connecter"])
+    U2(["Demander conseil à l'assistant Fixpert"])
+    U3(["Publier une demande de réparation"])
+    U4(["Comparer et accepter un devis"])
+    U5(["Noter le technicien"])
+    U6(["Gérer profil et services"])
+    U7(["Envoyer un devis"])
+    U8(["Suivre et terminer la réparation"])
+    U9(["Recharger le portefeuille (backend Express)"])
+    U10(["Vérifier les techniciens"])
+    U11(["Traiter les signalements"])
+  end
+  C --- U1 & U2 & U3 & U4 & U5
+  T --- U1 & U6 & U7 & U8 & U9
+  A --- U10 & U11

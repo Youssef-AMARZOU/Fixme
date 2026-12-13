@@ -1,0 +1,19 @@
+flowchart LR
+  subgraph PC_Utilisateur["Poste utilisateur"]
+    N["Navigateur"]
+  end
+  subgraph Serveur_local["Machine de développement"]
+    B["Processus Bun<br/>:3000"]
+    F["app.db + blobs"]
+    P["Processus uvicorn<br/>:8000"]
+    O["docker compose (facultatif)<br/>Elasticsearch, pgvector"]
+  end
+  subgraph Externe
+    L["API de modèles<br/>compatible OpenAI"]
+    S["Supabase<br/>(backend Express)"]
+  end
+  N -->|HTTP| B
+  B --> F
+  B -->|HTTP 127.0.0.1| P
+  P -.-> O
+  P -.->|HTTPS| L

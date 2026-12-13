@@ -1,0 +1,11 @@
+stateDiagram-v2
+  state "Application qui tourne (SQLite)" as A {
+    [*] --> pending
+    pending --> offers_received : submitQuote
+    offers_received --> accepted : acceptQuote
+    accepted --> in_progress : updateRepair
+    in_progress --> completed : updateRepair
+    pending --> cancelled : cancelRequest
+    offers_received --> cancelled
+    accepted --> cancelled
+  }

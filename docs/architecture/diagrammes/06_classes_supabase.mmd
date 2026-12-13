@@ -1,0 +1,25 @@
+classDiagram
+  class profiles { +uuid id +user_role role +full_name +phone +account_status }
+  class technician_profiles { +uuid user_id +location +availability +verification_status }
+  class repair_requests { +uuid client_id +device_category +status +client_price +final_price +accepted_offer_id }
+  class offers { +uuid request_id +uuid technician_id +price +status +expires_at }
+  class reviews { +request_id +rating +comment }
+  class conversations { +request_id +client_id +technician_id }
+  class messages { +conversation_id +sender_id +body +read_at }
+  class notifications { +user_id +type +is_read }
+  class wallets { +technician_id +balance +commission_debt +version }
+  class wallet_transactions { +type +amount +balance_after +idempotency_key }
+  class recharge_requests { +technician_id +amount +payment_method +status }
+  class reports { +reporter_id +reported_technician_id +status }
+  profiles "1" --> "0..1" technician_profiles
+  profiles "1" --> "*" repair_requests : client
+  repair_requests "1" --> "*" offers
+  profiles "1" --> "*" offers : technicien
+  repair_requests "1" --> "0..1" reviews
+  repair_requests "1" --> "0..1" conversations
+  conversations "1" --> "*" messages
+  profiles "1" --> "*" notifications
+  profiles "1" --> "0..1" wallets
+  wallets "1" --> "*" wallet_transactions
+  profiles "1" --> "*" recharge_requests
+  profiles "1" --> "*" reports

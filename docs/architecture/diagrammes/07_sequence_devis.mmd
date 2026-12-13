@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor C as Client
+  participant W as SPA React
+  participant S as Actions serveur
+  participant D as SQLite
+  actor T as Technicien
+  C->>W: décrit la panne
+  W->>S: createRequest
+  S->>D: demande (pending)
+  T->>W: consulte les demandes
+  W->>S: submitQuote (prix, délai)
+  S->>D: devis (pending), demande (offers_received)
+  C->>W: compare les devis
+  W->>S: acceptQuote
+  S->>D: devis accepté, autres rejetés, demande (accepted)
+  T->>W: met à jour la réparation
+  W->>S: updateRepair (in_progress, puis completed + prix final)
+  S->>D: statut et prix final
+  C->>W: note le technicien
+  W->>S: addReview
+  S->>D: avis

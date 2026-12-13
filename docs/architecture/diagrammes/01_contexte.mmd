@@ -1,0 +1,8 @@
+flowchart LR
+  C([Client]) --> S
+  T([Technicien]) --> S
+  A([Administrateur]) --> S
+  S[["FixMe<br/>mise en relation pour la réparation d'appareils"]]
+  S --> L["Fournisseurs de modèles de langage<br/>(facultatif)"]
+  S --> M["OpenStreetMap<br/>(cartes)"]
+  S -. backend Express .-> B["Supabase<br/>PostgreSQL, Auth, Storage"]

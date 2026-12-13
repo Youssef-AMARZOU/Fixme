@@ -43,6 +43,12 @@ authRouter.get(
   validate({ params: uuidParamSchema }),
   asyncHandler(adminController.getUser),
 );
+authRouter.delete(
+  '/users/:id',
+  requireAuth, requireRole('admin'),
+  validate({ params: uuidParamSchema }),
+  asyncHandler(adminController.deleteUser),
+);
 authRouter.patch(
   '/users/:id/status',
   requireAuth, requireRole('admin'),

@@ -553,6 +553,63 @@ export async function cancelRequest(id: string, userId: string, role: string): P
   return presentRequest(updated, true);
 }
 
+/** Statuses a client may delete in: nothing has been agreed with a technician yet. */
+export const CLIENT_DELETABLE_STATUSES = ['pending', 'searching', 'offers_received', 'cancelled'] as const;
+/** Statuses where a technician is committed to the job (blocks deleting either account). */
+export const ACTIVE_JOB_STATUSES = ['offer_accepted', 'confirmed', 'in_progress', 'disputed'] as const;
+
+/** Removes the request's photos from Storage (best effort: rows cascade anyway). */
+async function removeRequestPhotos(requestIds: string[]): Promise<void> {
+  if (!requestIds.length) return;
+  const { data } = await supabaseAdmin.from('request_images').select('storage_path').in('request_id', requestIds);
+  const paths = ((data ?? []) as { storage_path: string }[]).map((r) => r.storage_path).filter(Boolean);
+  if (!paths.length) return;
+  const { error } = await supabaseAdmin.storage.from('request-images').remove(paths);
+  if (error) logSupabaseError('removeRequestPhotos', error);
+}
+
+/**
+ * Permanently deletes a request. The owning client may delete it
+ * while no technician is committed (pending, searching,
+ * offers_received, or once cancelled); an admin may delete any
+ * request. Offers, images, chat and history cascade; wallet
+ * transactions keep their amounts (related_request_id -> null).
+ */
+export async function deleteRequest(id: string, userId: string, role: string): Promise<void> {
+  const row = await getRequestRow(id);
+  if (role !== 'admin' && row.client_id !== userId) {
+    throw ApiError.forbidden('Only the client who created this request can delete it');
+  }
+  if (role !== 'admin' && !(CLIENT_DELETABLE_STATUSES as readonly string[]).includes(row.status)) {
+    throw ApiError.unprocessable(
+      row.status === 'completed'
+        ? 'A completed repair is kept in your history and cannot be deleted'
+        : 'A technician is already working on this request: cancel it first, then delete it',
+      'CANNOT_DELETE',
+    );
+  }
+  const { data: pending } = await supabaseAdmin
+    .from('offers').select('id, technician_id').eq('request_id', id).eq('status', 'pending');
+  await removeRequestPhotos([id]);
+  const { error } = await supabaseAdmin.from('repair_requests').delete().eq('id', id);
+  if (error) {
+    throw ApiError.badRequest(safeDbMessage('requests: Could not delete request', error, 'Could not delete request'), 'REQUEST_DELETE_FAILED');
+  }
+  for (const o of (pending ?? []) as { id: string; technician_id: string }[]) {
+    await notify({
+      userId: o.technician_id,
+      type: 'request_cancelled',
+      title: 'A request you offered on was removed by the client',
+    });
+  }
+}
+
+/** Deletes every photo of a client's requests (used before deleting the account). */
+export async function removeAllPhotosOfClient(clientId: string): Promise<void> {
+  const { data } = await supabaseAdmin.from('repair_requests').select('id').eq('client_id', clientId);
+  await removeRequestPhotos(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
 async function assertAcceptedTechnician(row: RequestRow, technicianId: string, action: string): Promise<void> {
   if (!row.accepted_offer_id) throw ApiError.unprocessable('No offer has been accepted for this request', 'NO_ACCEPTED_OFFER');
   const { data: offer } = await supabaseAdmin.from('offers').select('technician_id').eq('id', row.accepted_offer_id).single();

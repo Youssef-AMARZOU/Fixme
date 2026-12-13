@@ -70,6 +70,7 @@ requestsRouter.post(
   validate({ params: uuidParamSchema }),
   asyncHandler(requestsController.confirmJob),
 );
+requestsRouter.delete('/:id', validate({ params: uuidParamSchema }), asyncHandler(requestsController.deleteRequest));
 requestsRouter.post('/:id/cancel', validate({ params: uuidParamSchema }), asyncHandler(requestsController.cancelRequest));
 requestsRouter.post(
   '/:id/start',

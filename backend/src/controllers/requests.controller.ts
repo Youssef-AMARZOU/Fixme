@@ -86,6 +86,12 @@ export async function cancelRequest(req: Request, res: Response): Promise<void> 
   res.status(200).json({ request });
 }
 
+export async function deleteRequest(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  await requestsService.deleteRequest(String(req.params.id), user.id, user.role);
+  res.status(200).json({ deleted: true });
+}
+
 export async function startRepair(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
   const request = await requestsService.startRepair(String(req.params.id), user.id);

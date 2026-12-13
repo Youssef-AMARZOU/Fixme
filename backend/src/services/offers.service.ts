@@ -56,13 +56,21 @@ export async function createOffer(
   }
   const { data: request, error: reqError } = await supabaseAdmin
     .from('repair_requests')
-    .select('id, client_id, status')
+    .select('*')
     .eq('id', requestId)
     .single();
   if (reqError || !request) throw ApiError.notFound('Repair request not found', 'REQUEST_NOT_FOUND');
-  const reqRow = request as { client_id: string; status: string };
+  const reqRow = request as { client_id: string; status: string; client_price?: number | string | null };
   if (!['searching', 'offers_received'].includes(reqRow.status)) {
     throw ApiError.unprocessable(`Cannot offer on a request in status ${reqRow.status}`, 'INVALID_REQUEST_STATUS');
+  }
+  // The client proposed a price: the technician accepts it or asks more.
+  const clientPrice = reqRow.client_price != null ? Number(reqRow.client_price) : null;
+  if (clientPrice != null && price < clientPrice) {
+    throw ApiError.unprocessable(
+      `Your price must be at least the client's price (${clientPrice} DH): accept it or offer more`,
+      'OFFER_BELOW_CLIENT_PRICE',
+    );
   }
   // Compatibility: only a request matched to this technician
   // (device category, radius, not declined) can receive their offer.

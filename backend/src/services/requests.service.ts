@@ -49,6 +49,8 @@ export interface CreateRequestInput {
   latitude?: number;
   longitude?: number;
   locationText?: string;
+  /** Optional price (MAD) proposed by the client; offers must be >= it. */
+  clientPrice?: number;
 }
 
 type RequestRow = Record<string, unknown> & {
@@ -214,6 +216,9 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
       problem_description: input.problemDescription,
       location,
       location_text: input.locationText ?? null,
+      // Only sent when set, so requests without a price keep working
+      // even before migration 014 adds the column.
+      ...(input.clientPrice !== undefined ? { client_price: input.clientPrice } : {}),
       status: 'pending',
     })
     .select()

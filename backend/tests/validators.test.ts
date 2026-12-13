@@ -287,3 +287,24 @@ describe('geo helpers', () => {
     assert.ok(d !== null && d > 80 && d < 95, `Casablanca–Rabat ≈ 87 km, got ${d}`);
   });
 });
+
+// ---- Client price on a new request (optional) ----
+import { createRequestSchema as clientPriceRequestSchema } from '../src/validators/requests.validators';
+
+describe('createRequestSchema clientPrice', () => {
+  const base = { deviceCategory: 'phone', problemDescription: 'Screen is cracked and touch fails' };
+  it('accepts a request without a price', () => {
+    const r = clientPriceRequestSchema.safeParse(base);
+    assert.equal(r.success, true);
+    assert.equal(r.success && r.data.clientPrice, undefined);
+  });
+  it('accepts a positive client price', () => {
+    const r = clientPriceRequestSchema.safeParse({ ...base, clientPrice: 350 });
+    assert.equal(r.success && r.data.clientPrice, 350);
+  });
+  it('rejects zero, negative and absurd prices', () => {
+    for (const clientPrice of [0, -10, 5_000_000]) {
+      assert.equal(clientPriceRequestSchema.safeParse({ ...base, clientPrice }).success, false);
+    }
+  });
+});

@@ -17,6 +17,8 @@ export const createRequestSchema = z
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
   locationText: z.string().trim().max(300).optional(),
+  /** Optional price (MAD) the client proposes; omitted = technicians price it. */
+  clientPrice: moneySchema.optional(),
 })
   .refine((v) => Boolean(v.deviceCategory || v.deviceType), {
     message: 'Choose a device category',

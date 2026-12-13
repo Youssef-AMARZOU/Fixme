@@ -1,0 +1,21 @@
+# Bases locales pour tester la recherche hybride. Ports ouverts sur ce PC seulement (127.0.0.1),
+# sécurité désactivée : données de démo uniquement, ne pas exposer.
+#   docker compose up -d
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    container_name: fixme-elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:9200:9200"
+  pgvector:
+    image: pgvector/pgvector:pg17
+    container_name: fixme-pgvector
+    environment:
+      POSTGRES_DB: fixme
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5433:5432"

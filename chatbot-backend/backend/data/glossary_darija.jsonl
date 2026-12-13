@@ -1,0 +1,128 @@
+{"section": "hardware", "darija": ["كارط مير", "كارطمير", "الكارط مير"], "fr": "carte mère", "en": "motherboard"}
+{"section": "hardware", "darija": ["بروسيسور"], "fr": "processeur", "en": "processor CPU"}
+{"section": "hardware", "darija": ["رام", "لارام"], "fr": "mémoire RAM", "en": "memory RAM"}
+{"section": "hardware", "darija": ["ديسك دير"], "fr": "disque dur", "en": "hard drive"}
+{"section": "hardware", "darija": ["كارط غرافيك"], "fr": "carte graphique", "en": "graphics card"}
+{"section": "hardware", "darija": ["بواط داليمونطاسيون", "البواط"], "fr": "boîte d'alimentation", "en": "power supply unit"}
+{"section": "hardware", "darija": ["فونتيلاطور", "الفرفارة"], "fr": "ventilateur", "en": "cooling fan"}
+{"section": "hardware", "darija": ["سيركوي إنتيغري", "سيركوي"], "fr": "circuit intégré", "en": "integrated circuit"}
+{"section": "hardware", "darija": ["ريزيصطونص"], "fr": "résistance", "en": "resistor"}
+{"section": "hardware", "darija": ["كوندونصاطور"], "fr": "condensateur", "en": "capacitor"}
+{"section": "hardware", "darija": ["ديود"], "fr": "diode", "en": "diode"}
+{"section": "hardware", "darija": ["ترونزيستور"], "fr": "transistor", "en": "transistor"}
+{"section": "hardware", "darija": ["بواطي"], "fr": "boîtier", "en": "casing enclosure"}
+{"section": "hardware", "darija": ["افيشور", "لافيشور"], "fr": "afficheur écran", "en": "display screen"}
+{"section": "hardware", "darija": ["طاكتيل"], "fr": "tactile", "en": "touchscreen digitizer"}
+{"section": "hardware", "darija": ["كونيكتور"], "fr": "connecteur de charge", "en": "charging port connector"}
+{"section": "hardware", "darija": ["فليكس", "الناب"], "fr": "nappe flex", "en": "ribbon cable"}
+{"section": "hardware", "darija": ["باتري"], "fr": "batterie", "en": "battery"}
+{"section": "power", "darija": ["الضو"], "fr": "électricité", "en": "electricity power"}
+{"section": "power", "darija": ["خيط", "كابل"], "fr": "câble", "en": "wire cable"}
+{"section": "power", "darija": ["شارجور"], "fr": "chargeur", "en": "charger"}
+{"section": "power", "darija": ["بريز"], "fr": "prise", "en": "wall outlet socket"}
+{"section": "power", "darija": ["فيش"], "fr": "fiche", "en": "plug"}
+{"section": "power", "darija": ["راولونج"], "fr": "rallonge", "en": "extension cord"}
+{"section": "power", "darija": ["مالتيبريز"], "fr": "multiprise", "en": "power strip"}
+{"section": "power", "darija": ["طرونسفورماطور", "طرونسفو"], "fr": "transformateur", "en": "power adapter transformer"}
+{"section": "power", "darija": ["فيزيبل"], "fr": "fusible", "en": "fuse"}
+{"section": "power", "darija": ["بوطون", "ساروت"], "fr": "bouton", "en": "switch power button"}
+{"section": "power", "darija": ["بولة ليد", "ليد"], "fr": "LED", "en": "LED light"}
+{"section": "power", "darija": ["كور سيركوي", "ماس"], "fr": "court-circuit masse", "en": "short circuit grounding"}
+{"section": "tools", "darija": ["فير آ صودي", "كاوية"], "fr": "fer à souder", "en": "soldering iron"}
+{"section": "tools", "darija": ["ليطان", "القزدير"], "fr": "étain", "en": "solder wire"}
+{"section": "tools", "darija": ["ميتريكس", "ميلتيميتر"], "fr": "multimètre", "en": "multimeter"}
+{"section": "tools", "darija": ["تورنيفيس"], "fr": "tournevis", "en": "screwdriver"}
+{"section": "tools", "darija": ["بانس"], "fr": "pince", "en": "pliers"}
+{"section": "tools", "darija": ["بريسيل"], "fr": "brucelles", "en": "tweezers"}
+{"section": "tools", "darija": ["سيشوار", "شوفر"], "fr": "séchoir chauffeur", "en": "hot air rework station heat gun"}
+{"section": "tools", "darija": ["ميكروسكوب"], "fr": "microscope", "en": "microscope"}
+{"section": "tools", "darija": ["فليكس"], "fr": "flux à souder", "en": "soldering flux"}
+{"section": "tools", "darija": ["تريص"], "fr": "tresse à dessouder", "en": "desoldering wick"}
+{"section": "tools", "darija": ["معلم", "تيكنيسيان"], "fr": "technicien", "en": "repair technician"}
+{"section": "devices", "darija": ["بيسي بورطابل"], "fr": "PC portable", "en": "laptop"}
+{"section": "devices", "darija": ["بيسي"], "fr": "PC", "en": "computer"}
+{"section": "devices", "darija": ["طابليط"], "fr": "tablette", "en": "tablet"}
+{"section": "devices", "darija": ["تلفازة"], "fr": "télévision", "en": "television"}
+{"section": "devices", "darija": ["ريسيبتور"], "fr": "récepteur", "en": "satellite receiver set-top box"}
+{"section": "devices", "darija": ["روطو", "روتور"], "fr": "routeur", "en": "Wi-Fi router"}
+{"section": "devices", "darija": ["كلافيي"], "fr": "clavier", "en": "keyboard"}
+{"section": "devices", "darija": ["سوري"], "fr": "souris", "en": "mouse"}
+{"section": "devices", "darija": ["باف", "بوف"], "fr": "baffle haut-parleur", "en": "speaker"}
+{"section": "devices", "darija": ["كاسك"], "fr": "casque", "en": "headphones"}
+{"section": "devices", "darija": ["ليزيكوتور", "كيت"], "fr": "écouteurs", "en": "earphones"}
+{"section": "devices", "darija": ["كلي يو إس بي"], "fr": "clé USB", "en": "flash drive"}
+{"section": "devices", "darija": ["كارط ميموار"], "fr": "carte mémoire", "en": "SD card"}
+{"section": "actions", "darija": ["يصاوب", "يريباري"], "fr": "réparer", "en": "repair fix"}
+{"section": "actions", "darija": ["يسودي"], "fr": "souder", "en": "solder"}
+{"section": "actions", "darija": ["يفلاشي"], "fr": "flasher", "en": "flash firmware"}
+{"section": "actions", "darija": ["يفورماطي"], "fr": "formater", "en": "format"}
+{"section": "actions", "darija": ["يبرونشي"], "fr": "brancher", "en": "plug in"}
+{"section": "actions", "darija": ["يديبرونشي"], "fr": "débrancher", "en": "unplug"}
+{"section": "actions", "darija": ["تحرقات", "تحرق", "كرامى"], "fr": "grillé brûlé", "en": "burned out fried"}
+{"section": "actions", "darija": ["مبلوكي"], "fr": "bloqué", "en": "frozen bricked"}
+{"section": "actions", "darija": ["ماكيشعلش"], "fr": "ne s'allume pas", "en": "does not turn on"}
+{"section": "actions", "darija": ["ماكيشارجيش"], "fr": "ne charge pas", "en": "does not charge"}
+{"section": "actions", "darija": ["كيسخن"], "fr": "surchauffe", "en": "overheating"}
+{"section": "actions", "darija": ["لاصق"], "fr": "court-circuit collé", "en": "shorted stuck"}
+{"section": "robotics", "darija": ["أردوينو"], "fr": "Arduino", "en": "Arduino microcontroller"}
+{"section": "robotics", "darija": ["راسبيري باي"], "fr": "Raspberry Pi", "en": "Raspberry Pi"}
+{"section": "robotics", "darija": ["كابطيور", "سينسور"], "fr": "capteur", "en": "sensor"}
+{"section": "robotics", "darija": ["رولي"], "fr": "relais", "en": "relay"}
+{"section": "robotics", "darija": ["موطور با آ با"], "fr": "moteur pas à pas", "en": "stepper motor"}
+{"section": "robotics", "darija": ["سيرفو موطور"], "fr": "servomoteur", "en": "servo motor"}
+{"section": "robotics", "darija": ["بريدبورد", "بلاك ديسي"], "fr": "plaque d'essai", "en": "breadboard"}
+{"section": "robotics", "darija": ["شيلد"], "fr": "shield", "en": "expansion board"}
+{"section": "robotics", "darija": ["موديل ويفي", "موديل بلوتوث"], "fr": "module Wi-Fi Bluetooth", "en": "wireless module"}
+{"section": "robotics", "darija": ["بوبين", "سيلف"], "fr": "bobine self", "en": "inductor coil"}
+{"section": "robotics", "darija": ["كوارتز"], "fr": "quartz", "en": "crystal oscillator"}
+{"section": "robotics", "darija": ["بوتونسيوميتر"], "fr": "potentiomètre", "en": "potentiometer"}
+{"section": "robotics", "darija": ["موصفط"], "fr": "MOSFET", "en": "MOSFET transistor"}
+{"section": "robotics", "darija": ["ترياك"], "fr": "triac", "en": "triac"}
+{"section": "robotics", "darija": ["أوبطوكوبلور"], "fr": "optocoupleur", "en": "optocoupler"}
+{"section": "signals", "darija": ["ريزو"], "fr": "réseau", "en": "network signal"}
+{"section": "signals", "darija": ["سينيال"], "fr": "signal", "en": "signal"}
+{"section": "signals", "darija": ["لونطين"], "fr": "antenne", "en": "antenna"}
+{"section": "signals", "darija": ["بارابول", "طبسيل"], "fr": "parabole", "en": "satellite dish"}
+{"section": "signals", "darija": ["لاطيط", "إل إن بي"], "fr": "tête LNB", "en": "satellite dish LNB"}
+{"section": "signals", "darija": ["ديموديلاتور", "ديمو"], "fr": "démodulateur", "en": "satellite decoder"}
+{"section": "signals", "darija": ["كابل كواكسيال", "خيط دالبارابول"], "fr": "câble coaxial", "en": "coaxial cable"}
+{"section": "signals", "darija": ["ريبيتيور"], "fr": "répéteur Wi-Fi", "en": "Wi-Fi repeater extender"}
+{"section": "signals", "darija": ["أكسيس بوان"], "fr": "point d'accès", "en": "access point"}
+{"section": "signals", "darija": ["سويتش"], "fr": "switch réseau", "en": "network switch"}
+{"section": "signals", "darija": ["فيبر أوبتيك"], "fr": "fibre optique", "en": "fiber optic cable"}
+{"section": "solar", "darija": ["بانو صولير", "لا بلاك"], "fr": "panneau solaire", "en": "solar panel"}
+{"section": "solar", "darija": ["أونديلور", "كونفيرتيسور"], "fr": "onduleur convertisseur", "en": "inverter UPS"}
+{"section": "solar", "darija": ["ريغيلاتور"], "fr": "régulateur", "en": "charge controller voltage regulator"}
+{"section": "solar", "darija": ["فولطاج"], "fr": "voltage", "en": "voltage"}
+{"section": "solar", "darija": ["أومبيراج"], "fr": "ampérage", "en": "amperage current"}
+{"section": "solar", "darija": ["الكونتور"], "fr": "compteur électrique", "en": "electric meter"}
+{"section": "solar", "darija": ["ديجونكتور"], "fr": "disjoncteur", "en": "circuit breaker"}
+{"section": "solar", "darija": ["كونتاكتور"], "fr": "contacteur", "en": "contactor"}
+{"section": "solar", "darija": ["الطور", "الفاز"], "fr": "phase", "en": "live wire"}
+{"section": "solar", "darija": ["النوتر"], "fr": "neutre", "en": "neutral wire"}
+{"section": "solar", "darija": ["لاتير"], "fr": "la terre", "en": "ground earth wire"}
+{"section": "slang", "darija": ["بياس ديتاشي", "لا بياس"], "fr": "pièces détachées", "en": "spare parts"}
+{"section": "slang", "darija": ["لافيرآي", "الخردة"], "fr": "ferraille", "en": "scrap electronics donor boards"}
+{"section": "slang", "darija": ["شينتي", "يدير شانت"], "fr": "shunter", "en": "bypass jumper"}
+{"section": "slang", "darija": ["بونطاج"], "fr": "pontage", "en": "jumper wire repair"}
+{"section": "slang", "darija": ["ريباياج"], "fr": "rebillage", "en": "IC reballing"}
+{"section": "slang", "darija": ["بيست مقطوعة"], "fr": "piste coupée", "en": "broken PCB trace"}
+{"section": "slang", "darija": ["ديمونطي"], "fr": "démonter", "en": "disassemble"}
+{"section": "slang", "darija": ["مونطي"], "fr": "monter", "en": "assemble"}
+{"section": "slang", "darija": ["تيستي"], "fr": "tester", "en": "test probe"}
+{"section": "slang", "darija": ["ريغلي"], "fr": "régler", "en": "calibrate adjust"}
+{"section": "slang", "darija": ["كول بيستولي"], "fr": "colle pistolet silicone", "en": "hot glue"}
+{"section": "slang", "darija": ["ديليون", "ليسونص"], "fr": "diluant", "en": "thinner cleaning solvent"}
+{"section": "slang", "darija": ["أونبان"], "fr": "en panne", "en": "broken out of order"}
+{"section": "slang", "darija": ["كيضرب الماس"], "fr": "court-circuit", "en": "shorting out tripping the breaker"}
+{"section": "slang", "darija": ["خاوي", "خاوية"], "fr": "vide déchargé", "en": "dead discharged"}
+{"section": "parts", "darija": ["كاميرا آريير"], "fr": "caméra arrière", "en": "rear camera"}
+{"section": "parts", "darija": ["كاميرا آفون"], "fr": "caméra avant", "en": "front camera"}
+{"section": "parts", "darija": ["أوبارلور"], "fr": "haut-parleur", "en": "loudspeaker"}
+{"section": "parts", "darija": ["إيكوتور إنترن"], "fr": "écouteur interne", "en": "earpiece speaker"}
+{"section": "parts", "darija": ["ميكرو"], "fr": "micro", "en": "microphone"}
+{"section": "parts", "darija": ["فيبرور"], "fr": "vibreur", "en": "vibration motor"}
+{"section": "parts", "darija": ["تيراوار د لا سيم"], "fr": "tiroir SIM", "en": "SIM card tray"}
+{"section": "parts", "darija": ["بات تيرميك"], "fr": "pâte thermique", "en": "thermal paste"}
+{"section": "parts", "darija": ["شارنيير"], "fr": "charnière", "en": "laptop hinge"}
+{"section": "parts", "darija": ["كلافيي ريترو إيكليغي"], "fr": "clavier rétroéclairé", "en": "backlit keyboard"}

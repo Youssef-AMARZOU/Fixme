@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+.env
+*.pyc
+.impeccable/shots/
+*.bak
+.impeccable/hook.cache.json
+.neon
+.env.local
+.env.local
+.env.*.local

@@ -1,0 +1,156 @@
+version_date,device_type,brand,component_code,component,price_basis,quotes,models,price_low_mad,price_median_mad,price_high_mad,shops,price_margin_mad
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-05,storage,starting_from,1,1,400.0,400.0,400.0,reparationpc.ma,0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-09,thermal,starting_from,1,1,350.0,350.0,350.0,reparationpc.ma,0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-15,power_supply,starting_from,1,1,380.0,380.0,380.0,reparationpc.ma,0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-16,usb_ports,starting_from,1,1,450.0,450.0,450.0,reparationpc.ma,0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-32,controller,marketplace_listing,1,1,100.0,100.0,100.0,Avito (listing),0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-32,controller,starting_from,1,1,250.0,250.0,250.0,reparationpc.ma,0.0
+2026-12-12,game_console,Sony / Microsoft / Nintendo,CMP-33,general,starting_from,1,1,350.0,350.0,350.0,reparationpc.ma,0.0
+2026-12-12,laptop,All brands,CMP-01,battery,range,3,2,325.0,700.0,800.0,"AlloFix, AlloSupport, reparationpc.ma",475.0
+2026-12-12,laptop,All brands,CMP-01,battery,starting_from,1,1,250.0,250.0,250.0,Amkoy,0.0
+2026-12-12,laptop,All brands,CMP-02,charging,range,1,1,500.0,500.0,500.0,reparationpc.ma,0.0
+2026-12-12,laptop,All brands,CMP-03,display,labor_only,1,1,650.0,650.0,650.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-03,display,range,5,3,925.0,1650.0,1800.0,"AlloSupport, reparationpc.ma",875.0
+2026-12-12,laptop,All brands,CMP-03,display,starting_from,2,1,350.0,400.0,450.0,"Amkoy, reparationpc.ma",100.0
+2026-12-12,laptop,All brands,CMP-05,storage,labor_only,2,1,350.0,425.0,500.0,Recap Tech,150.0
+2026-12-12,laptop,All brands,CMP-05,storage,range,2,1,1025.0,2712.5,4400.0,reparationpc.ma,3375.0
+2026-12-12,laptop,All brands,CMP-05,storage,starting_from,1,1,400.0,400.0,400.0,reparationpc.ma,0.0
+2026-12-12,laptop,All brands,CMP-06,memory,labor_only,1,1,400.0,400.0,400.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-09,thermal,labor_only,1,1,200.0,200.0,200.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-09,thermal,range,2,1,275.0,305.0,335.0,"AlloSupport, reparationpc.ma",60.0
+2026-12-12,laptop,All brands,CMP-09,thermal,starting_from,1,1,150.0,150.0,150.0,Geek Point,0.0
+2026-12-12,laptop,All brands,CMP-10,motherboard,starting_from,2,1,600.0,1425.0,2250.0,"AlloSupport, reparationpc.ma",1650.0
+2026-12-12,laptop,All brands,CMP-11,keyboard,range,1,1,600.0,600.0,600.0,AlloSupport,0.0
+2026-12-12,laptop,All brands,CMP-11,keyboard,starting_from,1,1,200.0,200.0,200.0,Amkoy,0.0
+2026-12-12,laptop,All brands,CMP-27,apps,fixed,1,1,199.0,199.0,199.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-28,system_stability,fixed,2,1,299.0,324.0,349.0,Recap Tech,50.0
+2026-12-12,laptop,All brands,CMP-28,system_stability,range,2,1,350.0,425.0,500.0,reparationpc.ma,150.0
+2026-12-12,laptop,All brands,CMP-28,system_stability,starting_from,2,1,150.0,225.0,300.0,"Geek Point, reparationpc.ma",150.0
+2026-12-12,laptop,All brands,CMP-30,security_account,fixed,2,1,149.0,149.0,149.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-33,general,labor_only,1,1,150.0,150.0,150.0,Recap Tech,0.0
+2026-12-12,laptop,All brands,CMP-33,general,range,1,1,199.0,199.0,199.0,reparationpc.ma,0.0
+2026-12-12,laptop,All brands,CMP-34,housing,starting_from,2,1,200.0,325.0,450.0,reparationpc.ma,250.0
+2026-12-12,laptop,Apple,CMP-01,battery,part_only,14,14,700.0,1000.0,1500.0,ElmoudaTech,800.0
+2026-12-12,laptop,Apple,CMP-01,battery,range,1,1,1375.0,1375.0,1375.0,reparationpc.ma,0.0
+2026-12-12,laptop,Apple,CMP-02,charging,range,1,1,925.0,925.0,925.0,reparationpc.ma,0.0
+2026-12-12,laptop,Apple,CMP-03,display,part_only,17,17,1300.0,3000.0,6000.0,ElmoudaTech,4700.0
+2026-12-12,laptop,Apple,CMP-03,display,range,2,2,1150.0,2325.0,3500.0,"AlloFix, reparationpc.ma",2350.0
+2026-12-12,laptop,Apple,CMP-10,motherboard,part_only,5,5,1500.0,2000.0,2500.0,ElmoudaTech,1000.0
+2026-12-12,laptop,Apple,CMP-11,keyboard,part_only,11,11,500.0,1000.0,1500.0,ElmoudaTech,1000.0
+2026-12-12,laptop,Apple,CMP-14,audio,part_only,1,1,200.0,200.0,200.0,ElmoudaTech,0.0
+2026-12-12,laptop,Apple,CMP-15,power_supply,part_only,3,3,400.0,400.0,800.0,ElmoudaTech,400.0
+2026-12-12,laptop,Apple,CMP-33,general,starting_from,2,2,500.0,550.0,600.0,"pcportable.ma, reparationpc.ma",100.0
+2026-12-12,laptop,Dell / HP / Asus,CMP-03,display,range,1,1,650.0,650.0,650.0,reparationpc.ma,0.0
+2026-12-12,phone,Alcatel,CMP-03,display,parts_and_labor,9,9,230.0,230.0,240.0,SOSPhone,10.0
+2026-12-12,phone,All brands,CMP-01,battery,labor_only,1,1,275.0,275.0,275.0,Recap Tech,0.0
+2026-12-12,phone,All brands,CMP-01,battery,range,1,1,500.0,500.0,500.0,RedPhone Marrakech,0.0
+2026-12-12,phone,All brands,CMP-01,battery,starting_from,1,1,150.0,150.0,150.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-02,charging,labor_only,1,1,225.0,225.0,225.0,Recap Tech,0.0
+2026-12-12,phone,All brands,CMP-02,charging,range,1,1,400.0,400.0,400.0,RedPhone Marrakech,0.0
+2026-12-12,phone,All brands,CMP-02,charging,starting_from,2,1,50.0,75.0,100.0,"Geek Point, SOSPhone",50.0
+2026-12-12,phone,All brands,CMP-03,display,starting_from,1,1,250.0,250.0,250.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-10,motherboard,starting_from,1,1,50.0,50.0,50.0,SOSPhone,0.0
+2026-12-12,phone,All brands,CMP-13,camera,labor_only,1,1,350.0,350.0,350.0,Recap Tech,0.0
+2026-12-12,phone,All brands,CMP-13,camera,starting_from,1,1,150.0,150.0,150.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-17,biometrics,starting_from,3,1,50.0,50.0,50.0,SOSPhone,0.0
+2026-12-12,phone,All brands,CMP-28,system_stability,starting_from,1,1,80.0,80.0,80.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-30,security_account,starting_from,1,1,100.0,100.0,100.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-33,general,starting_from,1,1,150.0,150.0,150.0,Geek Point,0.0
+2026-12-12,phone,All brands,CMP-34,housing,starting_from,1,1,150.0,150.0,150.0,Geek Point,0.0
+2026-12-12,phone,Android brands,CMP-01,battery,parts_and_labor,1,1,160.0,160.0,160.0,SOSPhone,0.0
+2026-12-12,phone,Android brands,CMP-03,display,labor_only,1,1,500.0,500.0,500.0,Recap Tech,0.0
+2026-12-12,phone,Apple,CMP-01,battery,parts_and_labor,20,20,150.0,190.0,300.0,SOSPhone,150.0
+2026-12-12,phone,Apple,CMP-01,battery,range,1,1,500.0,500.0,500.0,RedPhone Marrakech,0.0
+2026-12-12,phone,Apple,CMP-01,battery,starting_from,39,35,45.0,500.0,700.0,"Geek Point, Karkach iPhone, OFON, reparationpc.ma",655.0
+2026-12-12,phone,Apple,CMP-02,charging,parts_and_labor,51,51,150.0,180.0,330.0,SOSPhone,180.0
+2026-12-12,phone,Apple,CMP-02,charging,starting_from,35,35,300.0,500.0,700.0,"OFON, reparationpc.ma",400.0
+2026-12-12,phone,Apple,CMP-02,charging,technician_verified,1,1,250.0,250.0,250.0,Technician-verified quote,0.0
+2026-12-12,phone,Apple,CMP-03,display,labor_only,1,1,650.0,650.0,650.0,Recap Tech,0.0
+2026-12-12,phone,Apple,CMP-03,display,part_only,26,26,160.0,505.0,1550.0,screen.ma,1390.0
+2026-12-12,phone,Apple,CMP-03,display,parts_and_labor,69,41,205.0,500.0,1300.0,SOSPhone,1095.0
+2026-12-12,phone,Apple,CMP-03,display,range,1,1,1550.0,1550.0,1550.0,RedPhone Marrakech,0.0
+2026-12-12,phone,Apple,CMP-03,display,starting_from,38,35,60.0,1350.0,3900.0,"Geek Point, Karkach iPhone, OFON, reparationpc.ma",3840.0
+2026-12-12,phone,Apple,CMP-03,display,technician_verified,1,1,600.0,600.0,600.0,Technician-verified quote,0.0
+2026-12-12,phone,Apple,CMP-10,motherboard,technician_verified,1,1,450.0,450.0,450.0,Technician-verified quote,0.0
+2026-12-12,phone,Apple,CMP-13,camera,starting_from,69,35,250.0,550.0,800.0,"OFON, reparationpc.ma",550.0
+2026-12-12,phone,Apple,CMP-14,audio,starting_from,39,35,280.0,500.0,700.0,"OFON, reparationpc.ma",420.0
+2026-12-12,phone,Apple,CMP-14,audio,technician_verified,1,1,350.0,350.0,350.0,Technician-verified quote,0.0
+2026-12-12,phone,Apple,CMP-17,biometrics,part_only,1,1,50.0,50.0,50.0,pyasti.ma,0.0
+2026-12-12,phone,Apple,CMP-17,biometrics,starting_from,33,33,400.0,650.0,900.0,OFON,500.0
+2026-12-12,phone,Apple,CMP-34,housing,starting_from,47,34,500.0,800.0,1500.0,OFON,1000.0
+2026-12-12,phone,Apple / Samsung,CMP-01,battery,starting_from,2,1,350.0,350.0,350.0,reparationpc.ma,0.0
+2026-12-12,phone,Apple / Samsung,CMP-02,charging,starting_from,1,1,280.0,280.0,280.0,reparationpc.ma,0.0
+2026-12-12,phone,Apple / Samsung,CMP-03,display,starting_from,1,1,450.0,450.0,450.0,reparationpc.ma,0.0
+2026-12-12,phone,Apple / Samsung,CMP-13,camera,starting_from,1,1,400.0,400.0,400.0,reparationpc.ma,0.0
+2026-12-12,phone,Apple / Samsung,CMP-14,audio,starting_from,1,1,250.0,250.0,250.0,reparationpc.ma,0.0
+2026-12-12,phone,Google,CMP-03,display,part_only,15,15,450.0,1100.0,1700.0,screen.ma,1250.0
+2026-12-12,phone,Google,CMP-03,display,parts_and_labor,15,10,340.0,600.0,1500.0,SOSPhone,1160.0
+2026-12-12,phone,Honor,CMP-02,charging,parts_and_labor,22,22,50.0,50.0,90.0,SOSPhone,40.0
+2026-12-12,phone,Honor,CMP-03,display,part_only,27,27,160.0,550.0,950.0,screen.ma,790.0
+2026-12-12,phone,Honor,CMP-03,display,parts_and_labor,57,53,220.0,240.0,620.0,SOSPhone,400.0
+2026-12-12,phone,Huawei,CMP-01,battery,parts_and_labor,21,21,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Huawei,CMP-02,charging,parts_and_labor,54,54,50.0,50.0,90.0,SOSPhone,40.0
+2026-12-12,phone,Huawei,CMP-03,display,part_only,74,74,150.0,230.0,1550.0,screen.ma,1400.0
+2026-12-12,phone,Huawei,CMP-03,display,parts_and_labor,125,115,200.0,235.0,1660.0,SOSPhone,1460.0
+2026-12-12,phone,Infinix,CMP-01,battery,parts_and_labor,14,14,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Infinix,CMP-02,charging,parts_and_labor,49,49,50.0,50.0,70.0,SOSPhone,20.0
+2026-12-12,phone,Infinix,CMP-03,display,part_only,56,56,150.0,200.0,400.0,screen.ma,250.0
+2026-12-12,phone,Infinix,CMP-03,display,parts_and_labor,85,80,205.0,225.0,480.0,SOSPhone,275.0
+2026-12-12,phone,Itel,CMP-01,battery,parts_and_labor,6,6,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Itel,CMP-02,charging,parts_and_labor,12,12,50.0,50.0,50.0,SOSPhone,0.0
+2026-12-12,phone,Itel,CMP-03,display,part_only,15,15,170.0,180.0,200.0,screen.ma,30.0
+2026-12-12,phone,Itel,CMP-03,display,parts_and_labor,34,32,140.0,220.0,710.0,SOSPhone,570.0
+2026-12-12,phone,LG,CMP-03,display,parts_and_labor,13,13,230.0,230.0,245.0,SOSPhone,15.0
+2026-12-12,phone,Lenovo,CMP-03,display,parts_and_labor,7,7,260.0,320.0,435.0,SOSPhone,175.0
+2026-12-12,phone,Motorola,CMP-03,display,parts_and_labor,82,76,220.0,235.0,810.0,SOSPhone,590.0
+2026-12-12,phone,Nokia,CMP-03,display,part_only,28,28,180.0,230.0,300.0,screen.ma,120.0
+2026-12-12,phone,Nokia,CMP-03,display,parts_and_labor,41,41,125.0,230.0,290.0,SOSPhone,165.0
+2026-12-12,phone,OnePlus,CMP-03,display,part_only,39,35,220.0,650.0,1600.0,screen.ma,1380.0
+2026-12-12,phone,OnePlus,CMP-03,display,parts_and_labor,13,13,230.0,250.0,280.0,SOSPhone,50.0
+2026-12-12,phone,Oppo,CMP-01,battery,parts_and_labor,10,10,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Oppo,CMP-02,charging,parts_and_labor,23,23,50.0,50.0,80.0,SOSPhone,30.0
+2026-12-12,phone,Oppo,CMP-03,display,part_only,60,59,160.0,470.0,1600.0,screen.ma,1440.0
+2026-12-12,phone,Oppo,CMP-03,display,parts_and_labor,89,79,200.0,230.0,580.0,SOSPhone,380.0
+2026-12-12,phone,Realme,CMP-01,battery,parts_and_labor,2,2,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Realme,CMP-02,charging,parts_and_labor,14,14,50.0,50.0,70.0,SOSPhone,20.0
+2026-12-12,phone,Realme,CMP-03,display,part_only,34,34,170.0,250.0,840.0,screen.ma,670.0
+2026-12-12,phone,Realme,CMP-03,display,parts_and_labor,34,28,220.0,230.0,500.0,SOSPhone,280.0
+2026-12-12,phone,Samsung,CMP-01,battery,parts_and_labor,64,64,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Samsung,CMP-01,battery,starting_from,1,1,350.0,350.0,350.0,reparationpc.ma,0.0
+2026-12-12,phone,Samsung,CMP-01,battery,technician_verified,1,1,175.0,175.0,175.0,Technician-verified quote,0.0
+2026-12-12,phone,Samsung,CMP-02,charging,parts_and_labor,70,70,50.0,70.0,130.0,SOSPhone,80.0
+2026-12-12,phone,Samsung,CMP-02,charging,starting_from,1,1,300.0,300.0,300.0,reparationpc.ma,0.0
+2026-12-12,phone,Samsung,CMP-03,display,official_price,21,21,1500.0,2200.0,3000.0,Samsung (official service),1500.0
+2026-12-12,phone,Samsung,CMP-03,display,part_only,145,143,150.0,470.0,3150.0,screen.ma,3000.0
+2026-12-12,phone,Samsung,CMP-03,display,parts_and_labor,280,230,120.0,280.0,1700.0,SOSPhone,1580.0
+2026-12-12,phone,Samsung,CMP-03,display,range,1,1,625.0,625.0,625.0,RedPhone Marrakech,0.0
+2026-12-12,phone,Samsung,CMP-03,display,starting_from,1,1,400.0,400.0,400.0,reparationpc.ma,0.0
+2026-12-12,phone,Samsung,CMP-03,display,technician_verified,1,1,1300.0,1300.0,1300.0,Technician-verified quote,0.0
+2026-12-12,phone,Samsung,CMP-13,camera,range,1,1,650.0,650.0,650.0,RedPhone Marrakech,0.0
+2026-12-12,phone,Samsung,CMP-13,camera,starting_from,1,1,380.0,380.0,380.0,reparationpc.ma,0.0
+2026-12-12,phone,Samsung,CMP-21,cellular,starting_from,1,1,250.0,250.0,250.0,reparationpc.ma,0.0
+2026-12-12,phone,Sony,CMP-03,display,parts_and_labor,16,16,210.0,290.0,2000.0,SOSPhone,1790.0
+2026-12-12,phone,TCL,CMP-03,display,parts_and_labor,29,29,230.0,240.0,760.0,SOSPhone,530.0
+2026-12-12,phone,Tecno,CMP-02,charging,parts_and_labor,9,9,50.0,50.0,70.0,SOSPhone,20.0
+2026-12-12,phone,Tecno,CMP-03,display,part_only,19,19,170.0,180.0,220.0,screen.ma,50.0
+2026-12-12,phone,Tecno,CMP-03,display,parts_and_labor,55,55,210.0,220.0,400.0,SOSPhone,190.0
+2026-12-12,phone,Vivo,CMP-01,battery,parts_and_labor,4,4,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Vivo,CMP-02,charging,parts_and_labor,5,5,50.0,50.0,50.0,SOSPhone,0.0
+2026-12-12,phone,Vivo,CMP-03,display,part_only,19,19,190.0,220.0,550.0,screen.ma,360.0
+2026-12-12,phone,Vivo,CMP-03,display,parts_and_labor,44,37,220.0,227.5,450.0,SOSPhone,230.0
+2026-12-12,phone,Wiko,CMP-03,display,parts_and_labor,10,10,230.0,250.0,260.0,SOSPhone,30.0
+2026-12-12,phone,Xiaomi,CMP-01,battery,parts_and_labor,26,26,150.0,150.0,150.0,SOSPhone,0.0
+2026-12-12,phone,Xiaomi,CMP-02,charging,parts_and_labor,90,90,50.0,50.0,140.0,SOSPhone,90.0
+2026-12-12,phone,Xiaomi,CMP-03,display,part_only,90,90,150.0,290.0,1400.0,screen.ma,1250.0
+2026-12-12,phone,Xiaomi,CMP-03,display,parts_and_labor,146,130,210.0,240.0,1010.0,SOSPhone,800.0
+2026-12-12,phone,Xiaomi,CMP-03,display,range,1,1,525.0,525.0,525.0,RedPhone Marrakech,0.0
+2026-12-12,phone,Xiaomi,CMP-10,motherboard,technician_verified,1,1,600.0,600.0,600.0,Technician-verified quote,0.0
+2026-12-12,phone,Xiaomi / Samsung,CMP-03,display,range,1,1,350.0,350.0,350.0,RedPhone Marrakech,0.0
+2026-12-12,phone,ZTE,CMP-03,display,parts_and_labor,17,17,160.0,240.0,260.0,SOSPhone,100.0
+2026-12-12,storage_drive,All brands,CMP-05,storage,range,3,1,324.0,1650.0,5250.0,reparationpc.ma,4926.0
+2026-12-12,tablet,All brands,CMP-03,display,starting_from,1,1,500.0,500.0,500.0,RedPhone Marrakech,0.0
+2026-12-12,tablet,Apple,CMP-03,display,parts_and_labor,3,3,810.0,860.0,1200.0,SOSPhone,390.0
+2026-12-12,tablet,Apple / Samsung,CMP-01,battery,starting_from,1,1,400.0,400.0,400.0,reparationpc.ma,0.0
+2026-12-12,tablet,Apple / Samsung,CMP-02,charging,starting_from,1,1,320.0,320.0,320.0,reparationpc.ma,0.0
+2026-12-12,tablet,Apple / Samsung,CMP-03,display,starting_from,1,1,500.0,500.0,500.0,reparationpc.ma,0.0
+2026-12-12,tablet,Apple / Samsung,CMP-13,camera,starting_from,1,1,280.0,280.0,280.0,reparationpc.ma,0.0

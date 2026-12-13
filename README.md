@@ -1,17 +1,23 @@
 # FixMe
 
-<p align="center">
-  <img src="docs/screenshots/hero-banner.jpg" alt="FixMe × Boost Hub" width="100%" />
-</p>
+<div align="center">
+  <img src="docs/assets/fixme-logo.png" alt="FixMe" width="80" />
+  &nbsp;&nbsp;<b style="font-size:24px;color:#8a8f9d">×</b>&nbsp;&nbsp;
+  <img src="docs/assets/boost-hub-logo.png" alt="Boost Hub" width="80" />
 
-<p align="center">
-  <a href="https://github.com/mohamedejjoud-dev/Fixme"><img src="https://img.shields.io/badge/GitHub-FixMe-orange" alt="GitHub" /></a>
-  <a href="https://www.kaggle.com/datasets/amarzouyoussef/device-issues-phones-tablets-laptops"><img src="https://img.shields.io/badge/Kaggle-Dataset-20beff" alt="Kaggle" /></a>
-  <a href="dataset/LICENSE"><img src="https://img.shields.io/badge/License-CC%20BY--SA%204.0-blue" alt="License" /></a>
-  <img src="https://img.shields.io/badge/TypeScript-5.6-3178c6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/React-19-61dafb" alt="React" />
-  <img src="https://img.shields.io/badge/Python-FastAPI-009688" alt="FastAPI" />
-</p>
+  <h1>Fix<b>Me</b></h1>
+  <p><b>Un appareil en panne ?</b> <i>Réparons-le.</i></p>
+  <p>Phones · Tablettes · PC — Prix vérifiés en MAD · Assistant IA « Fixpert »</p>
+
+  <p>
+    <a href="https://github.com/mohamedejjoud-dev/Fixme"><img src="https://img.shields.io/badge/GitHub-FixMe-orange" alt="GitHub" /></a>
+    <a href="https://www.kaggle.com/datasets/amarzouyoussef/device-issues-phones-tablets-laptops"><img src="https://img.shields.io/badge/Kaggle-Dataset-20beff" alt="Kaggle" /></a>
+    <a href="dataset/LICENSE"><img src="https://img.shields.io/badge/License-CC%20BY--SA%204.0-blue" alt="License" /></a>
+    <img src="https://img.shields.io/badge/TypeScript-5.6-3178c6" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/React-19-61dafb" alt="React" />
+    <img src="https://img.shields.io/badge/Python-FastAPI-009688" alt="FastAPI" />
+  </p>
+</div>
 
 FixMe connects people who need electronic-device repairs with nearby repair technicians: customers request repairs, compare quotes and track them; technicians manage profiles/services, send quotes and update repair status; admins manage users, verify technicians and monitor requests and statistics.
 

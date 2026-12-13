@@ -2,7 +2,6 @@
 
 <div align="center">
   <img src="docs/assets/fixme-logo.png" alt="FixMe" width="80" />
-  &nbsp;&nbsp;<b style="font-size:24px;color:#8a8f9d">×</b>&nbsp;&nbsp;
   <img src="docs/assets/boost-hub-logo.png" alt="Boost Hub" width="80" />
 
   <h1>Fix<b>Me</b></h1>

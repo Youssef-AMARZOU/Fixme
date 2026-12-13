@@ -28,6 +28,33 @@ FixMe connects people who need electronic-device repairs with nearby repair tech
 
 ---
 
+## 🚀 Commercialisation
+
+### Proposition de valeur
+- **Pour les clients** : un devis comparé en quelques minutes au lieu de plusieurs appels, des techniciens vérifiés, un prix final transparent (en MAD), le tout en français, arabe et darija.
+- **Pour les techniciens** : un flux de demandes qualifiées, une vitrine (profil, services, avis), une file unique de devis.
+- **Pour la plateforme** : une place de marché locale de la réparation d'appareils électroniques au Maroc.
+
+### Marché cible
+Particuliers (B2C) et petits ateliers de réparation au Maroc — téléphones, tablettes, PC, consoles.
+
+### Modèle économique (à valider)
+- **Commission** prélevée sur les réparations payées via la plateforme.
+- **Abonnement / mise en avant** pour les techniciens (profil vérifié, badge, position dans les résultats).
+- **Frais de mise en relation** par devis accepté.
+
+### Canaux d'acquisition
+- Référencement local (SEO) et Google Maps.
+- Réseaux sociaux (Instagram, TikTok, Facebook) — démonstrations de réparation.
+- Partenariats avec ateliers et revendeurs d'accessoires.
+
+### Avantages concurrentiels
+- Assistant IA « Fixpert » (diagnostic + analyse de photo + prix vérifiés).
+- Données de prix réelles (`dataset/`, 2 966 lignes de prix MAD, CC BY-SA 4.0).
+- Expérience multilingue (FR / EN / AR / darija) et RTL.
+
+> ⚠️ Cette section est une **ébauche** à adapter avec les chiffres et choix réels (prix, commission, cibles).
+
 ## Stack
 
 - Frontend: React / Vite / TypeScript / Tailwind, React Router, Axios, React Context, Lucide React, Leaflet + OpenStreetMap, Recharts

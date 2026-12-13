@@ -1,0 +1,15 @@
+{
+  "name": "@hatch/space-sdk",
+  "version": "0.0.0-local",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client.ts",
+    "./build": "./build.ts",
+    "./map": "./map.tsx"
+  },
+  "dependencies": {
+    "zod": "4.4.3"
+  }
+}

@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { uuidParamSchema } from '../validators/common';
 import {
-  createRechargeSchema, rechargeListQuerySchema, rejectRechargeSchema,
+  adminCreditWalletSchema, createRechargeSchema, rechargeListQuerySchema, rejectRechargeSchema,
   paginationQuerySchema,
 } from '../validators/wallet.validators';
 import * as walletController from '../controllers/wallet.controller';
@@ -40,6 +40,12 @@ walletRouter.get(
   requireRole('admin'),
   validate({ params: uuidParamSchema }),
   asyncHandler(walletController.getTechnicianWallet),
+);
+walletRouter.post(
+  '/technicians/:id/credit',
+  requireRole('admin'),
+  validate({ params: uuidParamSchema, body: adminCreditWalletSchema }),
+  asyncHandler(walletController.creditTechnicianWallet),
 );
 walletRouter.get(
   '/recharges',

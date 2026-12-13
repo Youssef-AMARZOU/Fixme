@@ -77,6 +77,12 @@ export async function setMyAvailability(req: Request, res: Response): Promise<vo
   res.status(200).json({ profile });
 }
 
+export async function getMyStats(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const stats = await techService.getTechnicianStats(user.id);
+  res.status(200).json({ stats });
+}
+
 export async function getMyEligibility(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
   const eligibility = await techService.getEligibility(user.id);

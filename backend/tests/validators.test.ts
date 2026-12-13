@@ -37,15 +37,22 @@ const TECHNICIAN_BASE = {
     city: 'Casablanca',
     latitude: 33.5731,
     longitude: -7.5898,
+    deviceCategories: ['smartphones'],
   },
 };
 
-describe('signupSchema — client phone required', () => {
-  it('rejects a client signup without a phone number', () => {
+describe('signupSchema — client phone optional', () => {
+  it('accepts a client signup with email only (no phone)', () => {
     const { phone: _phone, ...noPhone } = CLIENT_BASE;
     const result = signupSchema.safeParse(noPhone);
+    assert.equal(result.success, true);
+  });
+
+  it('still rejects a technician signup without a phone number', () => {
+    const { phone: _phone, ...noPhone } = TECHNICIAN_BASE;
+    const result = signupSchema.safeParse({ ...noPhone, technicianProfile: { deviceCategories: ['smartphones'] } });
     assert.equal(result.success, false);
-    assert.ok(JSON.stringify(result.error?.issues).includes('phone'));
+    assert.ok(JSON.stringify(result.error?.issues).includes('Phone number is required for technicians'));
   });
 
   it('rejects a client signup with an invalid phone number', () => {
@@ -100,34 +107,36 @@ describe('signupSchema — client location pair validation', () => {
   });
 });
 
-describe('signupSchema — technician', () => {
-  it('rejects a technician signup without a city', () => {
-    const { city: _city, ...profileNoCity } = TECHNICIAN_BASE.technicianProfile;
+describe('signupSchema — technician (minimal registration)', () => {
+  it('accepts a technician signup with only phone + specialization (no city, no GPS)', () => {
     const result = signupSchema.safeParse({
       ...TECHNICIAN_BASE,
-      technicianProfile: profileNoCity,
+      technicianProfile: { phone: '0612345678', deviceCategories: ['computers-laptops'] },
+    });
+    assert.equal(result.success, true);
+  });
+
+  it('rejects a technician signup without a device specialization', () => {
+    const { deviceCategories: _c, ...noCategory } = TECHNICIAN_BASE.technicianProfile;
+    const result = signupSchema.safeParse({ ...TECHNICIAN_BASE, technicianProfile: noCategory });
+    assert.equal(result.success, false);
+  });
+
+  it('rejects latitude without longitude', () => {
+    const { longitude: _lng, ...halfGps } = TECHNICIAN_BASE.technicianProfile;
+    const result = signupSchema.safeParse({ ...TECHNICIAN_BASE, technicianProfile: halfGps });
+    assert.equal(result.success, false);
+  });
+
+  it('rejects a malformed device category slug (existence is checked by the service)', () => {
+    const result = signupSchema.safeParse({
+      ...TECHNICIAN_BASE,
+      technicianProfile: { ...TECHNICIAN_BASE.technicianProfile, deviceCategories: ['Not A Slug!'] },
     });
     assert.equal(result.success, false);
   });
 
-  it('rejects a technician signup without GPS coordinates', () => {
-    const { latitude: _lat, longitude: _lng, ...profileNoGps } = TECHNICIAN_BASE.technicianProfile;
-    const result = signupSchema.safeParse({
-      ...TECHNICIAN_BASE,
-      technicianProfile: profileNoGps,
-    });
-    assert.equal(result.success, false);
-  });
-
-  it('rejects a technician signup with an unknown device category', () => {
-    const result = signupSchema.safeParse({
-      ...TECHNICIAN_BASE,
-      technicianProfile: { ...TECHNICIAN_BASE.technicianProfile, deviceCategories: ['televisions'] },
-    });
-    assert.equal(result.success, false);
-  });
-
-  it('accepts all six seeded device categories', () => {
+  it('accepts all six seeded device category slugs', () => {
     const result = signupSchema.safeParse({
       ...TECHNICIAN_BASE,
       technicianProfile: { ...TECHNICIAN_BASE.technicianProfile, deviceCategories: [...DEVICE_CATEGORY_SLUGS] },
@@ -226,5 +235,46 @@ describe('isPreExistingAccount — signup orphan-cleanup guard', () => {
     // Created 2s before the call started: within the 5s skew
     // allowance, so treated as created by this call.
     assert.equal(isPreExistingAccount(null, new Date(now - 2000).toISOString(), now), false);
+  });
+});
+
+describe('marketplace rules — offers and requests', () => {
+  it('requires an estimated duration on every offer', async () => {
+    const { createOfferSchema } = await import('../src/validators/requests.validators');
+    assert.equal(createOfferSchema.safeParse({ price: 250 }).success, false);
+    assert.equal(createOfferSchema.safeParse({ price: 250, estimatedDurationMinutes: 30 }).success, true);
+    assert.equal(createOfferSchema.safeParse({ price: 250, estimatedDurationMinutes: 2 }).success, false);
+  });
+
+  it('requires a device category on a new request and pairs lat/lng', async () => {
+    const { createRequestSchema } = await import('../src/validators/requests.validators');
+    const base = { problemDescription: 'Screen cracked after a fall', deviceBrand: 'Apple', deviceModel: 'iPhone 13' };
+    assert.equal(createRequestSchema.safeParse(base).success, false);
+    assert.equal(createRequestSchema.safeParse({ ...base, deviceCategory: 'smartphones' }).success, true);
+    assert.equal(createRequestSchema.safeParse({ ...base, deviceCategory: 'smartphones', latitude: 33.5 }).success, false);
+  });
+
+  it('logs in with an email OR a phone, not both and not neither', async () => {
+    const { loginSchema } = await import('../src/validators/auth.validators');
+    assert.equal(loginSchema.safeParse({ email: 'a@b.co', password: 'x' }).success, true);
+    assert.equal(loginSchema.safeParse({ phone: '0612345678', password: 'x' }).success, true);
+    assert.equal(loginSchema.safeParse({ password: 'x' }).success, false);
+    assert.equal(loginSchema.safeParse({ email: 'a@b.co', phone: '0612345678', password: 'x' }).success, false);
+  });
+});
+
+describe('geo helpers', () => {
+  it('parses GeoJSON, EWKT and EWKB hex points and approximates them', async () => {
+    const { parsePoint, approximate, distanceKm } = await import('../src/utils/geo');
+    assert.deepEqual(parsePoint({ type: 'Point', coordinates: [-7.5898, 33.5731] }), { lat: 33.5731, lng: -7.5898 });
+    assert.deepEqual(parsePoint('SRID=4326;POINT(-7.5898 33.5731)'), { lat: 33.5731, lng: -7.5898 });
+    // EWKB (little endian, SRID 4326) for POINT(-7.5 33.5)
+    const buf = Buffer.alloc(25);
+    buf.writeUInt8(1, 0); buf.writeUInt32LE(0x20000001, 1); buf.writeUInt32LE(4326, 5);
+    buf.writeDoubleLE(-7.5, 9); buf.writeDoubleLE(33.5, 17);
+    assert.deepEqual(parsePoint(buf.toString('hex')), { lat: 33.5, lng: -7.5 });
+    assert.deepEqual(approximate({ lat: 33.57312, lng: -7.58987 }), { lat: 33.57, lng: -7.59 });
+    const d = distanceKm({ lat: 33.5731, lng: -7.5898 }, { lat: 34.0209, lng: -6.8416 });
+    assert.ok(d !== null && d > 80 && d < 95, `Casablanca–Rabat ≈ 87 km, got ${d}`);
   });
 });

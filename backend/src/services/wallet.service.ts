@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '../config/supabase';
 import { ApiError, logSupabaseError } from '../utils/errors';
 import { getSettings } from './settings.service';
+import { logAdminAction } from './adminLog.service';
+import { notify } from './notification.service';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export interface Wallet {
@@ -123,6 +125,46 @@ export async function approveRecharge(
     throw new ApiError(422, 'RECHARGE_APPROVAL_FAILED', error.message);
   }
   return data as Record<string, unknown>;
+}
+
+/**
+ * Admin credits a technician's wallet directly (cash at the
+ * office, transfer verified outside the app...). Delegates to
+ * admin_credit_wallet() (migration 013): debt settled first,
+ * then the balance; the idempotency key makes retries safe.
+ */
+export async function adminCreditWallet(
+  technicianId: string,
+  adminId: string,
+  amount: number,
+  reason: string | undefined,
+  idempotencyKey: string,
+): Promise<Record<string, unknown>> {
+  const { data, error } = await supabaseAdmin.rpc('admin_credit_wallet', {
+    p_technician_id: technicianId,
+    p_admin_id: adminId,
+    p_amount: amount,
+    p_reason: reason ?? '',
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) {
+    logSupabaseError('adminCreditWallet', error);
+    if (/could not find the function/i.test(error.message)) {
+      throw new ApiError(503, 'MIGRATION_MISSING', 'Wallet credit is not set up in the database yet (apply migration 013).');
+    }
+    throw new ApiError(422, 'WALLET_CREDIT_FAILED', error.message);
+  }
+  const result = data as Record<string, unknown>;
+  if (result.status === 'credited') {
+    await logAdminAction(adminId, 'wallet_credited', 'technician', technicianId, { amount, reason: reason ?? null });
+    await notify({
+      userId: technicianId,
+      type: 'wallet_credited',
+      title: `Your wallet was credited ${amount} DH`,
+      body: reason ? reason : 'An administrator added credit to your wallet.',
+    });
+  }
+  return result;
 }
 
 /**

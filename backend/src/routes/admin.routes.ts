@@ -4,6 +4,8 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { settingsPatchSchema, paginationQuerySchema } from '../validators/wallet.validators';
 import { adminRequestListQuerySchema } from '../validators/requests.validators';
+import { createDeviceCategorySchema, updateDeviceCategorySchema } from '../validators/auth.validators';
+import { uuidParamSchema } from '../validators/common';
 import * as adminController from '../controllers/admin.controller';
 import * as reportsController from '../controllers/community.controller';
 
@@ -20,6 +22,17 @@ adminRouter.get(
   '/requests',
   validate({ query: adminRequestListQuerySchema }),
   asyncHandler(adminController.listAllRequests),
+);
+adminRouter.get('/device-categories', asyncHandler(adminController.listDeviceCategories));
+adminRouter.post(
+  '/device-categories',
+  validate({ body: createDeviceCategorySchema }),
+  asyncHandler(adminController.createDeviceCategory),
+);
+adminRouter.patch(
+  '/device-categories/:id',
+  validate({ params: uuidParamSchema, body: updateDeviceCategorySchema }),
+  asyncHandler(adminController.updateDeviceCategory),
 );
 adminRouter.get('/settings', asyncHandler(adminController.getSettings));
 adminRouter.patch('/settings', validate({ body: settingsPatchSchema }), asyncHandler(adminController.updateSettings));

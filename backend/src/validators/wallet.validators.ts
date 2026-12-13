@@ -14,6 +14,13 @@ export const rechargeListQuerySchema = z.object({
   status: z.enum(['pending', 'approved', 'rejected']).optional(),
 });
 
+export const adminCreditWalletSchema = z.object({
+  amount: z.number().positive('Amount must be positive').max(100000),
+  reason: z.string().trim().max(300).optional(),
+  // Client-generated per click; a retry with the same key never credits twice.
+  idempotencyKey: z.string().trim().min(8).max(100),
+});
+
 export const rejectRechargeSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
 });

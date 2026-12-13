@@ -3,11 +3,13 @@ import { ApiError, logSupabaseError, safeDbMessage } from '../utils/errors';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 import { chargeCommission, isEligibleForNewRequests } from './wallet.service';
 import { notify } from './notification.service';
-import { isValidLatitude, isValidLongitude } from '../utils/geo';
+import { approximate, distanceKm, expandRadii, isValidLatitude, isValidLongitude, parsePoint, type LatLng } from '../utils/geo';
+import { getSettings } from './settings.service';
+import { assertActiveCategories } from './technicians.service';
 import { isOwnStoragePath } from '../validators/common';
 
 export type RequestStatus =
-  | 'pending' | 'searching' | 'offers_received' | 'offer_accepted'
+  | 'pending' | 'searching' | 'offers_received' | 'offer_accepted' | 'confirmed'
   | 'in_progress' | 'completed' | 'cancelled' | 'disputed';
 
 /**
@@ -17,7 +19,8 @@ export type RequestStatus =
  *   pending -> searching, cancelled
  *   searching -> offers_received, cancelled
  *   offers_received -> offer_accepted, cancelled
- *   offer_accepted -> in_progress, cancelled, disputed
+ *   offer_accepted -> confirmed, in_progress, cancelled, disputed
+ *   confirmed -> in_progress, cancelled, disputed   (migration 012)
  *   in_progress -> completed, cancelled, disputed
  *   completed -> disputed
  *   disputed -> in_progress, cancelled
@@ -28,7 +31,8 @@ const ALLOWED_TRANSITIONS: Record<RequestStatus, RequestStatus[]> = {
   pending: ['searching', 'cancelled'],
   searching: ['offers_received', 'cancelled'],
   offers_received: ['offer_accepted', 'cancelled'],
-  offer_accepted: ['in_progress', 'cancelled', 'disputed'],
+  offer_accepted: ['confirmed', 'in_progress', 'cancelled', 'disputed'],
+  confirmed: ['in_progress', 'cancelled', 'disputed'],
   in_progress: ['completed', 'cancelled', 'disputed'],
   completed: ['disputed'],
   disputed: ['in_progress', 'cancelled'],
@@ -36,7 +40,10 @@ const ALLOWED_TRANSITIONS: Record<RequestStatus, RequestStatus[]> = {
 };
 
 export interface CreateRequestInput {
-  deviceType: string;
+  deviceType?: string;
+  /** device_categories.slug — drives technician matching. */
+  deviceCategory?: string;
+  deviceBrand?: string;
   deviceModel?: string;
   problemDescription: string;
   latitude?: number;
@@ -81,16 +88,53 @@ async function transition(id: string, to: RequestStatus, extra: Record<string, u
 }
 
 /** A caller may read a request if they own it, are its accepted technician, or are an admin. */
-export async function assertCanReadRequest(requestId: string, userId: string, role: string): Promise<RequestRow> {
+/**
+ * Who is looking at a request decides what they may see:
+ *   owner / admin  — everything, exact location;
+ *   assigned       — the accepted technician: exact location;
+ *   offered        — a technician with an offer on it;
+ *   prospect       — a technician matched to it (in their feed)
+ *                    who has not offered yet.
+ * Offered/prospect technicians get an APPROXIMATE location only.
+ */
+export type RequestAccess = 'owner' | 'admin' | 'assigned' | 'offered' | 'prospect';
+
+/** Request ids in the technician's matching feed, with distance (migration 012). */
+export async function technicianFeed(technicianId: string): Promise<Map<string, number | null>> {
+  const settings = await getSettings();
+  const radii = expandRadii(settings.nearby_radii_km);
+  const { data, error } = await supabaseAdmin.rpc('technician_request_feed', {
+    p_technician_id: technicianId,
+    p_default_radius_km: radii[radii.length - 1],
+  });
+  if (error) {
+    logSupabaseError('technician_request_feed', error);
+    throw new ApiError(500, 'REQUEST_FEED_FAILED', 'Could not load matching requests');
+  }
+  return new Map(
+    ((data ?? []) as { request_id: string; distance_km: number | null }[]).map((r) => [
+      r.request_id,
+      r.distance_km == null ? null : Number(r.distance_km),
+    ]),
+  );
+}
+
+export async function resolveRequestAccess(
+  requestId: string,
+  userId: string,
+  role: string,
+): Promise<{ row: RequestRow; access: RequestAccess }> {
   const row = await getRequestRow(requestId);
-  if (role === 'admin' || row.client_id === userId) return row;
+  if (role === 'admin') return { row, access: 'admin' };
+  if (row.client_id === userId) return { row, access: 'owner' };
+  if (role !== 'technician') throw ApiError.forbidden('You do not have access to this repair request');
   if (row.accepted_offer_id) {
     const { data: offer } = await supabaseAdmin
       .from('offers')
       .select('technician_id')
       .eq('id', row.accepted_offer_id)
       .single();
-    if (offer && (offer as { technician_id: string }).technician_id === userId) return row;
+    if (offer && (offer as { technician_id: string }).technician_id === userId) return { row, access: 'assigned' };
   }
   const { data: ownOffer } = await supabaseAdmin
     .from('offers')
@@ -98,8 +142,46 @@ export async function assertCanReadRequest(requestId: string, userId: string, ro
     .eq('request_id', requestId)
     .eq('technician_id', userId)
     .limit(1);
-  if (ownOffer && ownOffer.length > 0) return row;
+  if (ownOffer && ownOffer.length > 0) return { row, access: 'offered' };
+  if (['searching', 'offers_received'].includes(row.status)) {
+    const feed = await technicianFeed(userId);
+    if (feed.has(requestId)) return { row, access: 'prospect' };
+  }
   throw ApiError.forbidden('You do not have access to this repair request');
+}
+
+export async function assertCanReadRequest(requestId: string, userId: string, role: string): Promise<RequestRow> {
+  return (await resolveRequestAccess(requestId, userId, role)).row;
+}
+
+/** Workshop point of a technician (falls back to their live location). */
+export async function technicianPoint(technicianId: string): Promise<LatLng | null> {
+  const { data } = await supabaseAdmin.from('technician_profiles').select('location').eq('user_id', technicianId).maybeSingle();
+  const workshop = parsePoint((data as { location?: unknown } | null)?.location);
+  if (workshop) return workshop;
+  const { data: live } = await supabaseAdmin.from('technician_locations').select('location').eq('technician_id', technicianId).maybeSingle();
+  return parsePoint((live as { location?: unknown } | null)?.location);
+}
+
+/**
+ * API shape of a request. The raw PostGIS column is never
+ * returned; exact coordinates only for parties entitled to them.
+ */
+export function presentRequest(
+  row: RequestRow,
+  exact: boolean,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const { location: rawLocation, ...rest } = row;
+  const point = parsePoint(rawLocation);
+  const shown = exact ? point : approximate(point);
+  return {
+    ...rest,
+    latitude: shown?.lat ?? null,
+    longitude: shown?.lng ?? null,
+    location_is_approximate: !exact && Boolean(point),
+    ...extra,
+  };
 }
 
 export async function createRequest(clientId: string, input: CreateRequestInput): Promise<RequestRow> {
@@ -109,6 +191,7 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
   if (input.longitude !== undefined && !isValidLongitude(input.longitude)) {
     throw ApiError.badRequest('Invalid longitude', 'VALIDATION_ERROR');
   }
+  if (input.deviceCategory) await assertActiveCategories([input.deviceCategory]);
   const location =
     input.latitude !== undefined && input.longitude !== undefined
       ? `SRID=4326;POINT(${input.longitude} ${input.latitude})`
@@ -117,7 +200,9 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
     .from('repair_requests')
     .insert({
       client_id: clientId,
-      device_type: input.deviceType,
+      device_type: input.deviceType ?? input.deviceCategory ?? 'Device',
+      device_category: input.deviceCategory ?? null,
+      device_brand: input.deviceBrand ?? null,
       device_model: input.deviceModel ?? null,
       problem_description: input.problemDescription,
       location,
@@ -132,8 +217,14 @@ export async function createRequest(clientId: string, input: CreateRequestInput)
   return data as RequestRow;
 }
 
-export async function getRequest(id: string, userId: string, role: string): Promise<RequestRow> {
-  return assertCanReadRequest(id, userId, role);
+export async function getRequest(id: string, userId: string, role: string): Promise<Record<string, unknown>> {
+  const { row, access } = await resolveRequestAccess(id, userId, role);
+  const exact = access === 'owner' || access === 'admin' || access === 'assigned';
+  const extra: Record<string, unknown> = { viewer_access: access };
+  if (role === 'technician') {
+    extra.distance_km = distanceKm(parsePoint(row.location), await technicianPoint(userId));
+  }
+  return presentRequest(row, exact, extra);
 }
 
 export async function listMyRequests(
@@ -149,7 +240,13 @@ export async function listMyRequests(
     logSupabaseError('listMyRequests', error);
     throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
   }
-  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+  const rows = (data ?? []) as RequestRow[];
+  const offerCounts = await countOffers(rows.map((r) => r.id));
+  return paginatedResponse(
+    rows.map((r) => presentRequest(r, true, { offer_count: offerCounts.get(r.id) ?? 0 })) as RequestRow[],
+    count ?? 0,
+    pagination,
+  );
 }
 
 /**
@@ -171,18 +268,87 @@ export async function listSearchableRequests(
       'NOT_ELIGIBLE_FOR_NEW_REQUESTS',
     );
   }
+  // Only requests MATCHED to this technician: same device
+  // category, within the request's radius of their workshop,
+  // not declined (technician_request_feed, migration 012).
+  const feed = await technicianFeed(technicianId);
+  const ids = [...feed.keys()];
+  if (ids.length === 0) return paginatedResponse([], 0, pagination);
   const { from, to } = pageRange(pagination);
   const { data, error, count } = await supabaseAdmin
     .from('repair_requests')
     .select('*', { count: 'exact' })
-    .in('status', ['searching', 'offers_received'])
+    .in('id', ids)
     .order('created_at', { ascending: false })
     .range(from, to);
   if (error) {
     logSupabaseError('listSearchableRequests', error);
     throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
   }
-  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+  const rows = (data ?? []) as RequestRow[];
+  const { data: myOffers } = await supabaseAdmin
+    .from('offers')
+    .select('request_id, status, price')
+    .eq('technician_id', technicianId)
+    .in('request_id', rows.map((r) => r.id));
+  const mine = new Map(((myOffers ?? []) as { request_id: string; status: string; price: number }[])
+    .filter((o) => o.status !== 'withdrawn')
+    .map((o) => [o.request_id, o]));
+  const images = await countImages(rows.map((r) => r.id));
+  return paginatedResponse(
+    rows.map((r) => presentRequest(r, false, {
+      distance_km: feed.get(r.id) ?? null,
+      my_offer_status: mine.get(r.id)?.status ?? null,
+      my_offer_price: mine.get(r.id)?.price ?? null,
+      image_count: images.get(r.id) ?? 0,
+    })) as RequestRow[],
+    count ?? 0,
+    pagination,
+  );
+}
+
+async function countOffers(requestIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (requestIds.length === 0) return counts;
+  const { data } = await supabaseAdmin
+    .from('offers')
+    .select('request_id')
+    .in('request_id', requestIds)
+    .in('status', ['pending', 'accepted']);
+  for (const o of (data ?? []) as { request_id: string }[]) counts.set(o.request_id, (counts.get(o.request_id) ?? 0) + 1);
+  return counts;
+}
+
+async function countImages(requestIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (requestIds.length === 0) return counts;
+  const { data } = await supabaseAdmin.from('request_images').select('request_id').in('request_id', requestIds);
+  for (const i of (data ?? []) as { request_id: string }[]) counts.set(i.request_id, (counts.get(i.request_id) ?? 0) + 1);
+  return counts;
+}
+
+/** Technician declines a matched request: it leaves their feed for good. */
+export async function declineRequest(id: string, technicianId: string, reason?: string): Promise<{ declined: true }> {
+  const { access } = await resolveRequestAccess(id, technicianId, 'technician');
+  if (access === 'assigned') {
+    throw ApiError.unprocessable('You cannot decline a job you were selected for', 'CANNOT_DECLINE_ASSIGNED');
+  }
+  const { data: pending } = await supabaseAdmin
+    .from('offers')
+    .select('id')
+    .eq('request_id', id)
+    .eq('technician_id', technicianId)
+    .eq('status', 'pending');
+  if (pending && pending.length > 0) {
+    throw ApiError.unprocessable('Withdraw your pending offer before declining this request', 'OFFER_PENDING');
+  }
+  const { error } = await supabaseAdmin
+    .from('request_declines')
+    .upsert({ request_id: id, technician_id: technicianId, reason: reason ?? null }, { onConflict: 'request_id,technician_id' });
+  if (error) {
+    throw ApiError.badRequest(safeDbMessage('requests: Could not decline', error, 'Could not decline request'), 'DECLINE_FAILED');
+  }
+  return { declined: true };
 }
 
 /**
@@ -214,7 +380,13 @@ export async function listAllRequests(
     logSupabaseError('listAllRequests', error);
     throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
   }
-  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+  const rows = (data ?? []) as RequestRow[];
+  const offerCounts = await countOffers(rows.map((r) => r.id));
+  return paginatedResponse(
+    rows.map((r) => presentRequest(r, true, { offer_count: offerCounts.get(r.id) ?? 0 })) as RequestRow[],
+    count ?? 0,
+    pagination,
+  );
 }
 
 /**
@@ -246,7 +418,11 @@ export async function listAssignedRequests(
     logSupabaseError('listAssignedRequests', error);
     throw new ApiError(500, 'REQUEST_LIST_FAILED', 'Could not list repair requests');
   }
-  return paginatedResponse((data ?? []) as RequestRow[], count ?? 0, pagination);
+  return paginatedResponse(
+    ((data ?? []) as RequestRow[]).map((r) => presentRequest(r, true)) as RequestRow[],
+    count ?? 0,
+    pagination,
+  );
 }
 
 export async function updateRequest(
@@ -273,52 +449,124 @@ export async function updateRequest(
   return data as RequestRow;
 }
 
-/** pending -> searching: the request becomes visible to eligible technicians. */
-export async function publishRequest(id: string, clientId: string): Promise<RequestRow> {
+/**
+ * pending -> searching. Finds matching technicians with the
+ * admin's progressive radii (e.g. 5 -> 10 -> 25 -> 50 km): stops
+ * at the first radius with at least nearby_min_technicians,
+ * otherwise keeps the largest radius. The radius is stored on
+ * the request (it bounds every technician's feed) and each
+ * matched technician is notified. Zero matches is reported to
+ * the client honestly — the request stays open and technicians
+ * who come online within the radius will still see it.
+ */
+export async function publishRequest(
+  id: string,
+  clientId: string,
+): Promise<{ request: Record<string, unknown>; matchedTechnicians: number; searchRadiusKm: number }> {
   const row = await getRequestRow(id);
   if (row.client_id !== clientId) throw ApiError.forbidden('Only the owning client can publish this request');
-  const updated = await transition(id, 'searching');
-  await notifyEligibleTechnicians(id);
-  return updated;
+  if (!row.location) {
+    throw ApiError.unprocessable(
+      'Choose your location (GPS or on the map) before sending the request',
+      'LOCATION_REQUIRED',
+    );
+  }
+  const settings = await getSettings();
+  const radii = expandRadii(settings.nearby_radii_km);
+  let matches: { technician_id: string; distance_km: number }[] = [];
+  let radiusKm = radii[radii.length - 1];
+  for (const radius of radii) {
+    const { data, error } = await supabaseAdmin.rpc('match_technicians_for_request', {
+      p_request_id: id,
+      p_radius_km: radius,
+      p_min_balance: settings.min_wallet_balance_dh,
+    });
+    if (error) {
+      logSupabaseError('match_technicians_for_request', error);
+      throw new ApiError(500, 'MATCHING_FAILED', 'Could not search for technicians');
+    }
+    matches = (data ?? []) as { technician_id: string; distance_km: number }[];
+    radiusKm = radius;
+    if (matches.length >= settings.nearby_min_technicians) break;
+  }
+
+  await transition(id, 'searching', {
+    search_radius_km: radiusKm,
+    matched_technician_count: matches.length,
+  });
+  const category = (row.device_category as string | null) ?? (row.device_type as string);
+  const device = [row.device_brand, row.device_model].filter(Boolean).join(' ') || category;
+  for (const m of matches) {
+    await notify({
+      userId: m.technician_id,
+      type: 'new_request',
+      title: 'New repair request near you',
+      body: `${device} — ${Number(m.distance_km).toFixed(1)} km from your workshop.`,
+      relatedRequestId: id,
+    });
+  }
+  const updated = await getRequestRow(id);
+  return { request: presentRequest(updated, true), matchedTechnicians: matches.length, searchRadiusKm: radiusKm };
 }
 
-async function notifyEligibleTechnicians(_requestId: string): Promise<void> {
-  // Deliberately light: realtime new-request delivery happens
-  // through Supabase Realtime channels on the frontend (see
-  // SETUP-STATUS.md). In-app notifications for new requests
-  // are created when a technician opens the searchable list;
-  // broadcasting to every technician here would spam users
-  // outside the search radius. No-op by design.
-}
-
-export async function cancelRequest(id: string, userId: string, role: string): Promise<RequestRow> {
+/** Client (or admin) cancels. Every technician involved is told; pending offers are closed. */
+export async function cancelRequest(id: string, userId: string, role: string): Promise<Record<string, unknown>> {
   const row = await getRequestRow(id);
   if (role !== 'admin' && row.client_id !== userId) {
     throw ApiError.forbidden('Only the owning client or an admin can cancel this request');
   }
-  const updated = await transition(id, 'cancelled');
-  if (row.accepted_offer_id) {
-    const { data: offer } = await supabaseAdmin.from('offers').select('technician_id').eq('id', row.accepted_offer_id).single();
-    if (offer) {
-      await notify({
-        userId: (offer as { technician_id: string }).technician_id,
-        type: 'request_cancelled',
-        title: 'A repair request was cancelled',
-        relatedRequestId: id,
-      });
-    }
+  // Once the repair has started only an admin (dispute handling) may cancel.
+  if (role !== 'admin' && ['in_progress', 'completed', 'disputed'].includes(row.status)) {
+    throw ApiError.unprocessable(
+      `A request that is ${row.status.replace('_', ' ')} cannot be cancelled — open a dispute instead`,
+      'CANNOT_CANCEL',
+    );
   }
-  return updated;
+  const { data: involved } = await supabaseAdmin
+    .from('offers')
+    .select('id, technician_id, status')
+    .eq('request_id', id)
+    .in('status', ['pending', 'accepted']);
+  const updated = await transition(id, 'cancelled');
+  await supabaseAdmin.from('offers').update({ status: 'rejected' }).eq('request_id', id).eq('status', 'pending');
+  for (const o of (involved ?? []) as { id: string; technician_id: string; status: string }[]) {
+    await notify({
+      userId: o.technician_id,
+      type: 'request_cancelled',
+      title: o.status === 'accepted' ? 'A job you were selected for was cancelled' : 'A request you offered on was cancelled',
+      relatedRequestId: id,
+      relatedOfferId: o.id,
+    });
+  }
+  return presentRequest(updated, true);
 }
 
-/** offer_accepted -> in_progress: only the accepted technician, after the client accepted their offer. */
-export async function startRepair(id: string, technicianId: string): Promise<RequestRow> {
-  const row = await getRequestRow(id);
+async function assertAcceptedTechnician(row: RequestRow, technicianId: string, action: string): Promise<void> {
   if (!row.accepted_offer_id) throw ApiError.unprocessable('No offer has been accepted for this request', 'NO_ACCEPTED_OFFER');
   const { data: offer } = await supabaseAdmin.from('offers').select('technician_id').eq('id', row.accepted_offer_id).single();
   if (!offer || (offer as { technician_id: string }).technician_id !== technicianId) {
-    throw ApiError.forbidden('Only the technician whose offer was accepted can start this repair');
+    throw ApiError.forbidden(`Only the technician whose offer was accepted can ${action}`);
   }
+}
+
+/** offer_accepted -> confirmed: the selected technician confirms the job. */
+export async function confirmJob(id: string, technicianId: string): Promise<Record<string, unknown>> {
+  const row = await getRequestRow(id);
+  await assertAcceptedTechnician(row, technicianId, 'confirm this job');
+  const updated = await transition(id, 'confirmed');
+  await notify({
+    userId: row.client_id,
+    type: 'job_confirmed',
+    title: 'Your technician confirmed the job',
+    relatedRequestId: id,
+  });
+  return presentRequest(updated, true);
+}
+
+/** confirmed (or offer_accepted) -> in_progress: only the accepted technician. */
+export async function startRepair(id: string, technicianId: string): Promise<RequestRow> {
+  const row = await getRequestRow(id);
+  await assertAcceptedTechnician(row, technicianId, 'start this repair');
   const updated = await transition(id, 'in_progress');
   await notify({ userId: row.client_id, type: 'repair_started', title: 'Your repair has started', relatedRequestId: id });
   return updated;

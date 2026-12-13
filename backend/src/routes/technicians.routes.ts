@@ -53,6 +53,7 @@ techniciansRouter.put(
   validate({ body: technicianProfileSchema }),
   asyncHandler(techController.upsertMyProfile),
 );
+techniciansRouter.get('/me/stats', requireAuth, requireRole('technician'), asyncHandler(techController.getMyStats));
 techniciansRouter.get('/me/eligibility', requireAuth, requireRole('technician'), asyncHandler(techController.getMyEligibility));
 techniciansRouter.put(
   '/me/location',

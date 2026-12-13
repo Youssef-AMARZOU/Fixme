@@ -184,13 +184,16 @@ describe('HTTP behaviour (real Express app, no Supabase calls)', () => {
     const res = await fetch(`${base}/auth/signup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'a@b.co', password: 'longenough', fullName: 'Test User', role: 'client' }),
+      body: JSON.stringify({
+        email: 'a@b.co', password: 'longenough', fullName: 'Test User', role: 'technician',
+        technicianProfile: { deviceCategories: ['smartphones'] },
+      }),
     });
     assert.equal(res.status, 400);
     const body = (await res.json()) as { error: { code: string; message: string; details: { field: string; message: string }[] } };
     assert.equal(body.error.code, 'VALIDATION_ERROR');
-    assert.ok(body.error.details.some((d) => d.field === 'phone' && d.message === 'Phone number is required'));
-    assert.equal(body.error.message, 'Phone number is required');
+    assert.ok(body.error.details.some((d) => d.field === 'phone' && d.message === 'Phone number is required for technicians'));
+    assert.equal(body.error.message, 'Phone number is required for technicians');
   });
 
   it('public signup can never create an admin', async () => {

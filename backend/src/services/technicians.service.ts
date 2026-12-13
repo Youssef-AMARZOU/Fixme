@@ -5,7 +5,9 @@ import { getSettings } from './settings.service';
 import { getWallet, isEligibleForNewRequests } from './wallet.service';
 import { notify } from './notification.service';
 import { logAdminAction } from './adminLog.service';
-import { expandRadii, isValidLatitude, isValidLongitude } from '../utils/geo';
+// Circular with requests.service; both only call each other at runtime.
+import { technicianFeed } from './requests.service';
+import { approximate, expandRadii, isValidLatitude, isValidLongitude, parsePoint } from '../utils/geo';
 import { pageRange, paginatedResponse, type PaginatedResult, type PaginationQuery } from '../utils/pagination';
 
 export interface TechnicianProfileInput {
@@ -21,6 +23,7 @@ export interface TechnicianProfileInput {
   deviceCategories?: string[];
   serviceAreaKm?: number;
   serviceAreaText?: string;
+  workshopName?: string;
 }
 
 export interface NearbyTechnician {
@@ -42,12 +45,12 @@ export interface DeviceCategoryWithSpecialties {
 }
 
 const PUBLIC_TECHNICIAN_SELECT =
-  'user_id, phone, address, city, location, availability, verification_status, verified_at, created_at, bio, specialties, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+  'user_id, phone, address, city, location, availability, verification_status, verified_at, created_at, bio, specialties, workshop_name, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
 
 // Public listing (landing page): NO phone number — a visitor
 // must not be able to harvest technicians' phone numbers.
 const PUBLIC_LISTING_SELECT =
-  'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
+  'user_id, address, city, availability, verification_status, verified_at, created_at, bio, specialties, workshop_name, custom_specialties, service_area_km, service_area_text, profiles!technician_profiles_user_id_fkey(full_name, avatar_url)';
 
 /** Escapes LIKE wildcards so a search term matches literally. */
 function escapeLike(term: string): string {
@@ -74,11 +77,15 @@ function normalizeSpecialtyNames(input: string[] | string | undefined): string[]
  * categories (migration 010) with their seeded specialties.
  * Public — no auth needed, no personal data.
  */
-export async function listDeviceCategories(): Promise<DeviceCategoryWithSpecialties[]> {
-  const { data: categories, error: catError } = await supabaseAdmin
+export async function listDeviceCategories(
+  options: { includeInactive?: boolean } = {},
+): Promise<(DeviceCategoryWithSpecialties & { isActive: boolean })[]> {
+  let catQuery = supabaseAdmin
     .from('device_categories')
-    .select('id, slug, name, sort_order')
+    .select('id, slug, name, sort_order, is_active')
     .order('sort_order', { ascending: true });
+  if (!options.includeInactive) catQuery = catQuery.eq('is_active', true);
+  const { data: categories, error: catError } = await catQuery;
   if (catError) {
     logSupabaseError('listDeviceCategories', catError);
     throw new ApiError(500, 'CATEGORY_LIST_FAILED', 'Could not list device categories');
@@ -97,17 +104,96 @@ export async function listDeviceCategories(): Promise<DeviceCategoryWithSpecialt
     list.push({ id: row.id, name: row.name });
     byCategory.set(row.category_id, list);
   }
-  return ((categories ?? []) as { id: string; slug: string; name: string; sort_order: number }[]).map((c) => ({
+  return ((categories ?? []) as { id: string; slug: string; name: string; sort_order: number; is_active: boolean }[]).map((c) => ({
     id: c.id,
     slug: c.slug,
     name: c.name,
     sortOrder: c.sort_order,
+    isActive: c.is_active,
     specialties: byCategory.get(c.id) ?? [],
   }));
 }
 
+/** Throws unless every slug is an existing, active category. */
+export async function assertActiveCategories(slugs: string[]): Promise<void> {
+  if (slugs.length === 0) return;
+  const { data } = await supabaseAdmin.from('device_categories').select('slug').in('slug', slugs).eq('is_active', true);
+  const known = new Set(((data ?? []) as { slug: string }[]).map((c) => c.slug));
+  const unknown = slugs.filter((s) => !known.has(s));
+  if (unknown.length > 0) {
+    throw ApiError.badRequest(`Unknown or unavailable device category: ${unknown.join(', ')}`, 'INVALID_DEVICE_CATEGORY');
+  }
+}
+
+/** Admin: create a device category. */
+export async function createDeviceCategory(adminId: string, input: { slug: string; name: string; sortOrder?: number }): Promise<Record<string, unknown>> {
+  const { data, error } = await supabaseAdmin
+    .from('device_categories')
+    .insert({ slug: input.slug, name: input.name, sort_order: input.sortOrder ?? 100, is_active: true })
+    .select()
+    .single();
+  if (error || !data) {
+    if (error?.code === '23505') throw ApiError.conflict('A category with this slug already exists', 'CATEGORY_EXISTS');
+    throw ApiError.badRequest(safeDbMessage('admin: Could not create category', error, 'Could not create category'), 'CATEGORY_CREATE_FAILED');
+  }
+  await logAdminAction(adminId, 'device_category_created', 'device_category', (data as { id: string }).id, { slug: input.slug, name: input.name });
+  return data as Record<string, unknown>;
+}
+
+/** Admin: rename / reorder / (de)activate a device category. */
+export async function updateDeviceCategory(
+  adminId: string,
+  id: string,
+  patch: { name?: string; sortOrder?: number; isActive?: boolean },
+): Promise<Record<string, unknown>> {
+  const updates: Record<string, unknown> = {};
+  if (patch.name !== undefined) updates.name = patch.name;
+  if (patch.sortOrder !== undefined) updates.sort_order = patch.sortOrder;
+  if (patch.isActive !== undefined) updates.is_active = patch.isActive;
+  const { data, error } = await supabaseAdmin.from('device_categories').update(updates).eq('id', id).select().single();
+  if (error || !data) throw ApiError.notFound('Category not found', 'CATEGORY_NOT_FOUND');
+  await logAdminAction(adminId, 'device_category_updated', 'device_category', id, updates);
+  return data as Record<string, unknown>;
+}
+
+/** Technician dashboard overview (all counts are real rows). */
+export async function getTechnicianStats(technicianId: string): Promise<Record<string, unknown>> {
+  const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
+  const [received, pendingOffers, submittedOffers, acceptedOffers] = await Promise.all([
+    count(supabaseAdmin.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', technicianId).eq('type', 'new_request')),
+    count(supabaseAdmin.from('offers').select('id', { count: 'exact', head: true }).eq('technician_id', technicianId).eq('status', 'pending')),
+    count(supabaseAdmin.from('offers').select('id', { count: 'exact', head: true }).eq('technician_id', technicianId).neq('status', 'withdrawn')),
+    supabaseAdmin.from('offers').select('id').eq('technician_id', technicianId).eq('status', 'accepted'),
+  ]);
+  const acceptedIds = (((acceptedOffers as { data: { id: string }[] | null }).data) ?? []).map((o) => o.id);
+  const { data: jobs } = acceptedIds.length
+    ? await supabaseAdmin.from('repair_requests').select('status').in('accepted_offer_id', acceptedIds)
+    : { data: [] };
+  const statuses = ((jobs ?? []) as { status: string }[]).map((j) => j.status);
+  const { data: reviews } = await supabaseAdmin.from('reviews').select('rating').eq('technician_id', technicianId);
+  const ratings = ((reviews ?? []) as { rating: number }[]).map((r) => r.rating);
+  let openMatching = 0;
+  try {
+    openMatching = (await technicianFeed(technicianId)).size;
+  } catch {
+    openMatching = 0;
+  }
+  return {
+    requestsReceived: received,
+    openMatchingRequests: openMatching,
+    offersSubmitted: submittedOffers,
+    offersPending: pendingOffers,
+    jobsAccepted: acceptedIds.length,
+    jobsActive: statuses.filter((s) => ['offer_accepted', 'confirmed', 'in_progress'].includes(s)).length,
+    repairsCompleted: statuses.filter((s) => s === 'completed').length,
+    ratingAvg: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
+    reviewCount: ratings.length,
+  };
+}
+
 /** Replaces the technician's device-category selection (empty array clears it). Returns how many were stored. */
 export async function setTechnicianCategories(technicianId: string, slugs: string[]): Promise<number> {
+  await assertActiveCategories(slugs);
   const { data: categories, error } = await supabaseAdmin
     .from('device_categories')
     .select('id, slug')
@@ -283,10 +369,12 @@ export async function upsertTechnicianProfile(
   // profile edits do not re-trigger verification.
   const { data: existing } = await supabaseAdmin
     .from('technician_profiles')
-    .select('verification_status')
+    .select('verification_status, workshop_name')
     .eq('user_id', userId)
     .maybeSingle();
-  const wasRejected = (existing as { verification_status?: string } | null)?.verification_status === 'rejected';
+  const previous = existing as { verification_status?: string; workshop_name?: string | null } | null;
+  const wasRejected = previous?.verification_status === 'rejected';
+  const wasApproved = previous?.verification_status === 'approved';
 
   // The legacy `specialties` text column is kept as a
   // comma-joined copy for backward compatibility (older
@@ -299,10 +387,15 @@ export async function upsertTechnicianProfile(
       {
         user_id: userId,
         phone: normalizePhone(input.phone),
-        address: input.address ?? null,
-        city: input.city ?? null,
-        bio: input.bio ?? null,
-        specialties: specialtyNames.length > 0 ? specialtyNames.join(', ') : null,
+        // Only fields the caller sent are written: a partial edit
+        // (or the minimal signup) must not wipe stored values.
+        ...(input.address !== undefined ? { address: input.address || null } : {}),
+        ...(input.city !== undefined ? { city: input.city || null } : {}),
+        ...(input.bio !== undefined ? { bio: input.bio || null } : {}),
+        ...(input.workshopName !== undefined ? { workshop_name: input.workshopName || null } : {}),
+        ...(input.specialties !== undefined
+          ? { specialties: specialtyNames.length > 0 ? specialtyNames.join(', ') : null }
+          : {}),
         ...(input.serviceAreaKm !== undefined ? { service_area_km: input.serviceAreaKm } : {}),
         ...(input.serviceAreaText !== undefined ? { service_area_text: input.serviceAreaText } : {}),
         ...(location ? { location } : {}),
@@ -340,7 +433,29 @@ export async function upsertTechnicianProfile(
       input.customSpecialties,
     );
   }
+
+  // Important changes by an already-approved technician (where
+  // they work, what they repair, the business name clients see)
+  // are flagged to admins for review. Approval is not revoked
+  // automatically — the admin can suspend if something is wrong.
+  if (wasApproved) {
+    const changed: string[] = [];
+    if (location) changed.push('workshop location');
+    if (input.deviceCategories !== undefined) changed.push('device specialization');
+    if (input.workshopName !== undefined && (input.workshopName || null) !== (previous?.workshop_name ?? null)) {
+      changed.push('workshop name');
+    }
+    if (changed.length > 0) await notifyAdmins('technician_profile_changed', 'Technician profile changed', `Updated: ${changed.join(', ')}.`);
+  }
   return data as Record<string, unknown>;
+}
+
+/** Best-effort notification to every admin (profile reviews, new applicants). */
+export async function notifyAdmins(type: string, title: string, body?: string): Promise<void> {
+  const { data } = await supabaseAdmin.from('profiles').select('id').eq('role', 'admin');
+  for (const admin of (data ?? []) as { id: string }[]) {
+    await notify({ userId: admin.id, type, title, body });
+  }
 }
 
 /** Who is asking — used to hide unapproved technicians from non-admins. */
@@ -377,9 +492,60 @@ export async function getTechnicianProfile(
     throw ApiError.notFound('Technician profile not found', 'TECHNICIAN_NOT_FOUND');
   }
   const taxonomy = await getTechnicianTaxonomy(userId);
-  const point = parsePoint((data as Record<string, unknown>).location as never);
+  const exact = parsePoint((data as Record<string, unknown>).location);
+  // Exact workshop point only for the technician and admins.
+  const point = !viewer || viewer.role === 'admin' || viewer.id === userId ? exact : approximate(exact);
   const { location: _loc, ...rest } = data as Record<string, unknown>;
-  return { ...rest, latitude: point?.lat ?? null, longitude: point?.lng ?? null, ...taxonomy };
+  const stats = (await reviewStats([userId])).get(userId);
+  const { data: latest } = await supabaseAdmin
+    .from('technician_verifications')
+    .select('id, technician_id, admin_id, decision, reason, visit_notes, created_at')
+    .eq('technician_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  return withClientAliases({
+    ...rest,
+    latitude: point?.lat ?? null,
+    longitude: point?.lng ?? null,
+    ...taxonomy,
+    ratingAvg: stats?.avg ?? null,
+    reviewCount: stats?.count ?? 0,
+    // Only the technician themself and admins see the admin note.
+    latestVerification: !viewer || viewer.role === 'admin' || viewer.id === userId ? (latest?.[0] ?? null) : null,
+    profileComplete: Boolean(exact) && Boolean((rest as { city?: string | null }).city) && taxonomy.deviceCategories.length > 0,
+  });
+}
+
+/**
+ * The web client reads a few fields under their historical
+ * names; expose both so neither side has to change in lockstep.
+ */
+function withClientAliases(row: Record<string, unknown>): Record<string, unknown> {
+  const specialties = Array.isArray(row.specialties) ? (row.specialties as string[]) : [];
+  const custom = Array.isArray(row.customSpecialties) ? (row.customSpecialties as string[]) : [];
+  return {
+    ...row,
+    service_area: row.service_area_text ?? null,
+    service_radius_km: row.service_area_km ?? null,
+    device_categories: row.deviceCategories ?? row.device_categories ?? [],
+    specialties_list: [...specialties, ...custom],
+    // keep the legacy comma-joined text under `specialties` for old readers
+    specialties: typeof row.specialties_text === 'string' ? row.specialties_text : [...specialties, ...custom].join(', ') || null,
+  };
+}
+
+/** Device-category slugs for many technicians in one query. */
+async function categoriesFor(technicianIds: string[]): Promise<Map<string, string[]>> {
+  const map = new Map<string, string[]>();
+  if (technicianIds.length === 0) return map;
+  const { data } = await supabaseAdmin
+    .from('technician_device_categories')
+    .select('technician_id, device_categories!inner(slug)')
+    .in('technician_id', technicianIds);
+  for (const r of (data ?? []) as unknown as { technician_id: string; device_categories: { slug: string } }[]) {
+    map.set(r.technician_id, [...(map.get(r.technician_id) ?? []), r.device_categories.slug]);
+  }
+  return map;
 }
 
 export async function listTechnicians(
@@ -402,10 +568,24 @@ export async function listTechnicians(
     logSupabaseError('listTechnicians', error);
     throw new ApiError(500, 'TECHNICIAN_LIST_FAILED', 'Could not list technicians');
   }
-  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => {
-    const point = parsePoint(row.location as never);
-    const { location: _loc, ...rest } = row;
-    return { ...rest, latitude: point?.lat ?? null, longitude: point?.lng ?? null };
+  const list = (data ?? []) as Record<string, unknown>[];
+  const ids = list.map((r) => String(r.user_id));
+  const [cats, ratings] = await Promise.all([categoriesFor(ids), reviewStats(ids)]);
+  const rows = list.map((row) => {
+    const exact = parsePoint(row.location);
+    const point = !viewer || viewer.role === 'admin' || viewer.id === row.user_id ? exact : approximate(exact);
+    const { location: _loc, specialties: specialtiesText, ...rest } = row;
+    const id = String(row.user_id);
+    return withClientAliases({
+      ...rest,
+      specialties_text: specialtiesText,
+      specialties: typeof specialtiesText === 'string' && specialtiesText ? specialtiesText.split(',').map((x) => x.trim()) : [],
+      latitude: point?.lat ?? null,
+      longitude: point?.lng ?? null,
+      deviceCategories: cats.get(id) ?? [],
+      ratingAvg: ratings.get(id)?.avg ?? null,
+      reviewCount: ratings.get(id)?.count ?? 0,
+    });
   });
   return paginatedResponse(rows, count ?? 0, pagination);
 }
@@ -608,17 +788,6 @@ interface CandidateRow {
   location: { coordinates: [number, number] } | string;
   technician_profiles?: { verification_status: string; availability: string; city: string | null } | null;
   profiles?: { full_name: string | null } | null;
-}
-
-function parsePoint(location: CandidateRow['location']): { lat: number; lng: number } | null {
-  if (!location) return null;
-  if (typeof location === 'object' && Array.isArray(location.coordinates)) {
-    const [lng, lat] = location.coordinates;
-    return { lat, lng };
-  }
-  const match = /POINT\((-?[\d.]+) (-?[\d.]+)\)/.exec(String(location));
-  if (!match) return null;
-  return { lng: Number(match[1]), lat: Number(match[2]) };
 }
 
 async function reviewStats(technicianIds: string[]): Promise<Map<string, { avg: number | null; count: number }>> {

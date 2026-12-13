@@ -3,7 +3,7 @@ import { env } from '../config/env';
 import { ApiError, isUniqueViolation, safeDbMessage } from '../utils/errors';
 import { normalizePhone } from '../utils/phone';
 import type { UserRole } from '../middleware/auth';
-import { getTechnicianTaxonomy, upsertTechnicianProfile } from './technicians.service';
+import { getTechnicianTaxonomy, notifyAdmins, upsertTechnicianProfile } from './technicians.service';
 import { createService, type ServiceInput } from './services.service';
 
 /** Roles public signup may create. 'admin' is never creatable here. */
@@ -29,6 +29,7 @@ export interface TechnicianProfileSignupInput {
   deviceCategories?: string[];
   serviceAreaKm?: number;
   serviceAreaText?: string;
+  workshopName?: string;
 }
 
 export interface ClientLocationInput {
@@ -247,7 +248,9 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
         deviceCategories: tech.deviceCategories,
         serviceAreaKm: tech.serviceAreaKm,
         serviceAreaText: tech.serviceAreaText,
+        workshopName: tech.workshopName,
       });
+      await notifyAdmins('technician_applied', 'New technician awaiting approval', `${input.fullName} registered as a technician.`);
       // Services are created idempotently by name
       // (services.service.createService), so a repeated signup
       // payload or the frontend's first-login draft submission
@@ -307,10 +310,36 @@ export async function resendVerification(email: string): Promise<void> {
   }
 }
 
-export async function login(email: string, password: string): Promise<AuthSession> {
-  const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
+/**
+ * Password login with an email address or the (unique) phone
+ * number stored on the profile. A phone is resolved to the
+ * account's email server-side; an unknown phone gets the same
+ * generic error as a wrong password (no account enumeration).
+ */
+export async function login(identifier: { email?: string; phone?: string }, password: string): Promise<AuthSession> {
+  let email = identifier.email;
+  if (!email && identifier.phone) {
+    const { data: profile } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .eq('phone', normalizePhone(identifier.phone))
+      .maybeSingle();
+    if (profile) {
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById((profile as { id: string }).id);
+      email = authUser?.user?.email ?? undefined;
+    }
+    if (!email) throw ApiError.unauthorized('Invalid phone number or password', 'LOGIN_FAILED');
+  }
+  const { data, error } = await createAuthClient().auth.signInWithPassword({ email: email!, password });
   if (error || !data.session || !data.user) {
-    throw ApiError.unauthorized(error?.message ?? 'Invalid email or password', 'LOGIN_FAILED');
+    const msg = error?.message ?? 'Invalid email or password';
+    if (/email not confirmed/i.test(msg) || error?.code === 'email_not_confirmed') {
+      throw ApiError.forbidden(
+        'Please verify your email address before signing in. Check your inbox or request a new verification link.',
+        'EMAIL_NOT_VERIFIED',
+      );
+    }
+    throw ApiError.unauthorized(identifier.phone ? 'Invalid phone number or password' : msg, 'LOGIN_FAILED');
   }
   return toSession(data.session, data.user) as AuthSession;
 }

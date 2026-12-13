@@ -3,6 +3,7 @@ import { ApiError } from '../utils/errors';
 import * as adminService from '../services/admin.service';
 import * as profileService from '../services/profile.service';
 import * as requestsService from '../services/requests.service';
+import * as techService from '../services/technicians.service';
 import { logAdminAction } from '../services/adminLog.service';
 
 function requireUser(req: Request) {
@@ -90,4 +91,25 @@ export async function listAdminLogs(req: Request, res: Response): Promise<void> 
   const q = req.query as { page?: number; limit?: number };
   const result = await adminService.listAdminLogs({ page: Number(q.page ?? 1), limit: Number(q.limit ?? 20) });
   res.status(200).json(result);
+}
+
+export async function listDeviceCategories(_req: Request, res: Response): Promise<void> {
+  const categories = await techService.listDeviceCategories({ includeInactive: true });
+  res.status(200).json({ data: categories });
+}
+
+export async function createDeviceCategory(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const category = await techService.createDeviceCategory(user.id, req.body as { slug: string; name: string; sortOrder?: number });
+  res.status(201).json({ category });
+}
+
+export async function updateDeviceCategory(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const category = await techService.updateDeviceCategory(
+    user.id,
+    String(req.params.id),
+    req.body as { name?: string; sortOrder?: number; isActive?: boolean },
+  );
+  res.status(200).json({ category });
 }

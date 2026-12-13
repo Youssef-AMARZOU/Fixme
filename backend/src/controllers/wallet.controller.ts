@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { ApiError } from '../utils/errors';
-import { getWallet, listTransactions } from '../services/wallet.service';
+import { adminCreditWallet, getWallet, listTransactions } from '../services/wallet.service';
 import * as rechargeService from '../services/recharge.service';
 
 function requireUser(req: Request) {
@@ -17,6 +17,13 @@ export async function getMyWallet(req: Request, res: Response): Promise<void> {
 export async function getTechnicianWallet(req: Request, res: Response): Promise<void> {
   const wallet = await getWallet(String(req.params.id));
   res.status(200).json({ wallet });
+}
+
+export async function creditTechnicianWallet(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const body = req.body as { amount: number; reason?: string; idempotencyKey: string };
+  const result = await adminCreditWallet(String(req.params.id), user.id, body.amount, body.reason, body.idempotencyKey);
+  res.status(200).json(result);
 }
 
 export async function listMyTransactions(req: Request, res: Response): Promise<void> {

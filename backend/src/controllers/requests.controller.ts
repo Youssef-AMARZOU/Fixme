@@ -10,11 +10,8 @@ function requireUser(req: Request) {
 
 export async function createRequest(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
-  const request = await requestsService.createRequest(user.id, req.body as {
-    deviceType: string; deviceModel?: string; problemDescription: string; latitude?: number; longitude?: number;
-    locationText?: string;
-  });
-  res.status(201).json({ request });
+  const created = await requestsService.createRequest(user.id, req.body as requestsService.CreateRequestInput);
+  res.status(201).json({ request: requestsService.presentRequest(created, true) });
 }
 
 export async function listAssignedRequests(req: Request, res: Response): Promise<void> {
@@ -65,7 +62,21 @@ export async function updateRequest(req: Request, res: Response): Promise<void> 
 
 export async function publishRequest(req: Request, res: Response): Promise<void> {
   const user = requireUser(req);
-  const request = await requestsService.publishRequest(String(req.params.id), user.id);
+  // { request, matchedTechnicians, searchRadiusKm } — the client
+  // is told honestly when no technician is available yet.
+  const result = await requestsService.publishRequest(String(req.params.id), user.id);
+  res.status(200).json(result);
+}
+
+export async function declineRequest(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const result = await requestsService.declineRequest(String(req.params.id), user.id, (req.body as { reason?: string })?.reason);
+  res.status(200).json(result);
+}
+
+export async function confirmJob(req: Request, res: Response): Promise<void> {
+  const user = requireUser(req);
+  const request = await requestsService.confirmJob(String(req.params.id), user.id);
   res.status(200).json({ request });
 }
 
@@ -136,7 +147,7 @@ export async function createOffer(req: Request, res: Response): Promise<void> {
     user.id,
     String(req.params.id),
     (req.body as { price: number }).price,
-    (req.body as { estimatedDurationMinutes?: number }).estimatedDurationMinutes,
+    (req.body as { estimatedDurationMinutes: number }).estimatedDurationMinutes,
     (req.body as { message?: string }).message,
   );
   res.status(201).json({ offer });

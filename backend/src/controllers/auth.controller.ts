@@ -38,8 +38,8 @@ export async function resendVerification(req: Request, res: Response): Promise<v
 }
 
 export async function login(req: Request, res: Response): Promise<void> {
-  const { email, password } = req.body as { email: string; password: string };
-  const session = await authService.login(email, password);
+  const { email, phone, password } = req.body as { email?: string; phone?: string; password: string };
+  const session = await authService.login({ email, phone }, password);
   res.status(200).json({ session });
 }
 

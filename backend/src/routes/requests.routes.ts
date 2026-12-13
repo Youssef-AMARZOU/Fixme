@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { uuidParamSchema } from '../validators/common';
 import {
-  acceptOfferSchema, addImageSchema, adminRequestListQuerySchema, createOfferSchema, createRequestSchema,
+  acceptOfferSchema, addImageSchema, adminRequestListQuerySchema, createOfferSchema, createRequestSchema, declineRequestSchema,
   offerListQuerySchema, proposeCompletionSchema, requestListQuerySchema, updateRequestSchema,
 } from '../validators/requests.validators';
 import * as requestsController from '../controllers/requests.controller';
@@ -57,6 +57,18 @@ requestsRouter.post(
   requireRole('client'),
   validate({ params: uuidParamSchema }),
   asyncHandler(requestsController.publishRequest),
+);
+requestsRouter.post(
+  '/:id/decline',
+  requireRole('technician'),
+  validate({ params: uuidParamSchema, body: declineRequestSchema }),
+  asyncHandler(requestsController.declineRequest),
+);
+requestsRouter.post(
+  '/:id/confirm',
+  requireRole('technician'),
+  validate({ params: uuidParamSchema }),
+  asyncHandler(requestsController.confirmJob),
 );
 requestsRouter.post('/:id/cancel', validate({ params: uuidParamSchema }), asyncHandler(requestsController.cancelRequest));
 requestsRouter.post(

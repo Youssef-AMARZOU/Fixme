@@ -2,17 +2,33 @@ import { z } from 'zod';
 import { latitudeSchema, longitudeSchema, moneySchema, storagePathSchema } from './common';
 
 export const requestStatusSchema = z.enum([
-  'pending', 'searching', 'offers_received', 'offer_accepted',
+  'pending', 'searching', 'offers_received', 'offer_accepted', 'confirmed',
   'in_progress', 'completed', 'cancelled', 'disputed',
 ]);
 
-export const createRequestSchema = z.object({
-  deviceType: z.string().trim().min(1, 'Device type is required').max(80),
+export const createRequestSchema = z
+  .object({
+  /** Legacy free-text type; deviceCategory is what matching uses. */
+  deviceType: z.string().trim().min(1).max(80).optional(),
+  deviceCategory: z.string().trim().min(1).max(60).optional(),
+  deviceBrand: z.string().trim().max(60).optional(),
   deviceModel: z.string().trim().max(120).optional(),
   problemDescription: z.string().trim().min(10, 'Please describe the problem (at least 10 characters)').max(2000),
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
   locationText: z.string().trim().max(300).optional(),
+})
+  .refine((v) => Boolean(v.deviceCategory || v.deviceType), {
+    message: 'Choose a device category',
+    path: ['deviceCategory'],
+  })
+  .refine((v) => (v.latitude === undefined) === (v.longitude === undefined), {
+    message: 'Latitude and longitude must be provided together',
+    path: ['latitude'],
+  });
+
+export const declineRequestSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
 });
 
 export const updateRequestSchema = z
@@ -49,7 +65,12 @@ export const addImageSchema = z.object({
 
 export const createOfferSchema = z.object({
   price: moneySchema,
-  estimatedDurationMinutes: z.number().int().positive().max(10080).optional(),
+  // Mandatory: the client compares price AND duration (business rule).
+  estimatedDurationMinutes: z
+    .number({ error: 'Estimated repair duration is required' })
+    .int()
+    .min(5, 'Duration must be at least 5 minutes')
+    .max(43200, 'Duration must be 30 days or less'),
   message: z.string().trim().max(1000).optional(),
 });
 

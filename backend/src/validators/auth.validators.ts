@@ -44,7 +44,13 @@ export const DEVICE_CATEGORY_SLUGS = [
 ] as const;
 export type DeviceCategorySlug = (typeof DEVICE_CATEGORY_SLUGS)[number];
 
-export const deviceCategorySlugSchema = z.enum(DEVICE_CATEGORY_SLUGS);
+// Categories are admin-managed rows (device_categories); the
+// service checks the slug exists and is active.
+export const deviceCategorySlugSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Invalid device category')
+  .max(60);
 
 export const deviceCategoriesSchema = z
   .array(deviceCategorySlugSchema)
@@ -124,7 +130,9 @@ export const clientLocationSchema = z
 export const signupTechnicianProfileSchema = z.object({
   phone: optionalPhoneSchema,
   address: z.string().trim().max(300).optional(),
-  city: z.string().trim().min(1, 'City is required for technicians').max(120),
+  // Signup asks only for the specialization; workshop details
+  // (city, address, GPS) are completed on the profile step.
+  city: z.string().trim().max(120).optional(),
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
   bio: z.string().trim().max(600).optional(),
@@ -133,6 +141,7 @@ export const signupTechnicianProfileSchema = z.object({
   deviceCategories: deviceCategoriesSchema,
   serviceAreaKm: z.number().min(0, 'Service area must be 0 or more').max(500).optional(),
   serviceAreaText: z.string().trim().max(200).optional(),
+  workshopName: z.string().trim().max(120).optional(),
 });
 
 /**
@@ -159,15 +168,8 @@ export const signupSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.role === 'client') {
-      // Phone is REQUIRED for clients (audit fix): a client
-      // without a phone cannot be contacted about a repair.
-      if (!v.phone) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['phone'],
-          message: 'Phone number is required',
-        });
-      }
+      // Clients sign up with email only; a phone is optional
+      // (validated when given). Technicians must give one.
       // Clients have no technician profile or services; sending
       // them is a client error, not silently ignored data.
       if (v.technicianProfile !== undefined) {
@@ -199,7 +201,7 @@ export const signupSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['technicianProfile'],
-        message: 'Technician profile is required (phone and GPS location)',
+        message: 'Technician profile is required (phone and device specialization)',
       });
       return;
     }
@@ -210,11 +212,19 @@ export const signupSchema = z
         message: 'Phone number is required for technicians',
       });
     }
-    if (v.technicianProfile.latitude === undefined || v.technicianProfile.longitude === undefined) {
+    if (!v.technicianProfile.deviceCategories || v.technicianProfile.deviceCategories.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['technicianProfile'],
-        message: 'GPS coordinates are required for technicians — please capture your location',
+        path: ['technicianProfile', 'deviceCategories'],
+        message: 'Choose the type of devices you repair',
+      });
+    }
+    // Lat/lng must still come as a pair when sent.
+    if ((v.technicianProfile.latitude === undefined) !== (v.technicianProfile.longitude === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['technicianProfile', 'latitude'],
+        message: 'Latitude and longitude must be provided together',
       });
     }
   });
@@ -223,10 +233,17 @@ export const resendVerificationSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
 });
 
-export const loginSchema = z.object({
-  email: z.string().email('Invalid email'),
-  password: z.string().min(1, 'Password is required'),
-});
+/** Log in with an email address OR the phone number on the account. */
+export const loginSchema = z
+  .object({
+    email: z.string().trim().email('Invalid email').optional(),
+    phone: phoneSchema.optional(),
+    password: z.string().min(1, 'Password is required'),
+  })
+  .refine((v) => Boolean(v.email) !== Boolean(v.phone), {
+    message: 'Enter your email address or your phone number',
+    path: ['email'],
+  });
 
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token is required'),
@@ -282,6 +299,7 @@ export const technicianProfileSchema = z
     deviceCategories: deviceCategoriesSchema,
     serviceAreaKm: z.number().min(0, 'Service area must be 0 or more').max(500).optional(),
     serviceAreaText: z.string().trim().max(200).optional(),
+    workshopName: z.string().trim().max(120).optional(),
   })
   .superRefine(locationPairRefine);
 
@@ -314,3 +332,17 @@ export const technicianListQuerySchema = z.object({
   city: z.string().trim().max(120).optional(),
   availability: z.enum(['online', 'offline', 'busy']).optional(),
 });
+
+export const createDeviceCategorySchema = z.object({
+  slug: deviceCategorySlugSchema,
+  name: z.string().trim().min(2).max(60),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+});
+
+export const updateDeviceCategorySchema = z
+  .object({
+    name: z.string().trim().min(2).max(60).optional(),
+    sortOrder: z.number().int().min(0).max(1000).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Nothing to update' });

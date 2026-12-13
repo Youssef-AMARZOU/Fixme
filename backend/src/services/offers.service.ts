@@ -285,6 +285,13 @@ export async function acceptOffer(
   offerId: string,
   clientId: string,
 ): Promise<{ result: Record<string, unknown>; offer: OfferRow }> {
+  // Ownership first, so a foreign client gets a clean 403/404 instead of
+  // a 422 carrying the database's message (accept_offer re-checks it).
+  const { data: owner } = await supabaseAdmin.from('repair_requests').select('client_id').eq('id', requestId).maybeSingle();
+  if (!owner) throw ApiError.notFound('Repair request not found');
+  if ((owner as { client_id: string }).client_id !== clientId) {
+    throw ApiError.forbidden('Only the client who created this request can accept an offer');
+  }
   await expireOffers();
   const { data: competing } = await supabaseAdmin
     .from('offers')

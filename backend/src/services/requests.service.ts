@@ -144,8 +144,15 @@ export async function resolveRequestAccess(
     .limit(1);
   if (ownOffer && ownOffer.length > 0) return { row, access: 'offered' };
   if (['searching', 'offers_received'].includes(row.status)) {
-    const feed = await technicianFeed(userId);
-    if (feed.has(requestId)) return { row, access: 'prospect' };
+    // Same gate as the feed listing (listSearchableRequests): only an
+    // ELIGIBLE technician (approved, online, funded, no debt) may open a
+    // matched request. Without it, any unapproved technician account
+    // could read nearby clients' requests by id.
+    const eligibility = await isEligibleForNewRequests(userId);
+    if (eligibility.eligible) {
+      const feed = await technicianFeed(userId);
+      if (feed.has(requestId)) return { row, access: 'prospect' };
+    }
   }
   throw ApiError.forbidden('You do not have access to this repair request');
 }

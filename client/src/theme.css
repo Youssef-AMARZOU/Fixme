@@ -1091,10 +1091,21 @@ html[dir="rtl"] .drawer-enter { animation-name: drawer-in-rtl; }
   0%, 100% { transform: translateY(-1px); }
   48% { transform: translateY(1.2px); }
 }
+/* Chat open: the bird holds still (wings, body, head frozen). */
+.falcon-paused .falcon-bob, .falcon-paused .falcon-wing-l, .falcon-paused .falcon-wing-r,
+.falcon-paused .falcon-wing-outer-l, .falcon-paused .falcon-wing-outer-r,
+.falcon-paused .falcon-body, .falcon-paused .falcon-head { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
   .falcon-bob, .falcon-wing-l, .falcon-wing-r,
   .falcon-wing-outer-l, .falcon-wing-outer-r,
   .falcon-body, .falcon-head { animation: none; }
+}
+
+.fixpert-chat { animation: fixpert-chat-in 180ms ease-out; }
+@keyframes fixpert-chat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 639px) {
+  .fixpert-chat { width: min(320px, calc(100vw - 1.5rem)) !important; }
 }
 
 

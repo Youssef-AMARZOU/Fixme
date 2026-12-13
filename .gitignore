@@ -3,7 +3,15 @@ dist/
 dist-cvm/
 *.tsbuildinfo
 app.db
+app.db-shm
+app.db-wal
 blobs/
+# Local-only scaffolding (Hatch SDK shim + dev servers)
+local-sdk/
+local-dev-server.ts
+start-all.bat
+start-all.ts
+local-rename.py
 .bun-cache/
 .harness/
 .space-build/

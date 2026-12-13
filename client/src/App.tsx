@@ -17,6 +17,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { api, type ApiResponse } from "./api";
 import { FloatingFixpert, type FixpertState } from "./fixpert";
+import { FixpertChat, type Msg, LABELS } from "./fixpert-chat";
 import { PhoneFlythrough, preloadFlythroughAssets } from "./flythrough";
 /* The original exploded-smartphone photograph as the full-bleed
    hero background: the transparent cut-out (black backdrop removed)
@@ -31,7 +32,7 @@ import fixmeLogo from "./assets/fixme-logo.png";
 gsap.registerPlugin(ScrollTrigger);
 import {
   PreferenceControls, PreferencesProvider, daysLabel, money, num, timeAgo, tp, tr,
-  translateServerMessage, useI18n,
+  translateServerMessage, useI18n, getLang,
 } from "./i18n";
 
 type State = ApiResponse<typeof api, "getState">;
@@ -2659,6 +2660,8 @@ function AppInner() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("fixme-token"));
   const [toastMsg, setToastMsg] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const [fixpertChatOpen, setFixpertChatOpen] = useState(false);
+  const [fixpertMessages, setFixpertMessages] = useState<Msg[]>(() => [{ role: "assistant", content: LABELS[getLang()].welcome }]);
   const [prefill, setPrefill] = useState<Ctx["prefill"]>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -2908,7 +2911,12 @@ function AppInner() {
           <FloatingFixpert
             openLabel={t("fixpertOpen")}
             hint={t("fixpertHint")}
-            onOpen={() => { toast(t("loginForAi")); go({ name: "login" }); }}
+            paused={fixpertChatOpen}
+            chatOpen={fixpertChatOpen}
+            onClose={() => setFixpertChatOpen(false)}
+            messages={fixpertMessages}
+            setMessages={setFixpertMessages}
+            onOpen={() => { setFixpertChatOpen((v) => !v); }}
           />
         )}
         {flythrough && (
@@ -3086,7 +3094,12 @@ function AppInner() {
         <FloatingFixpert
           openLabel={t("fixpertOpen")}
           hint={t("fixpertHint")}
-          onOpen={() => go({ name: "assistant" })}
+          paused={fixpertChatOpen}
+          chatOpen={fixpertChatOpen}
+          onClose={() => setFixpertChatOpen(false)}
+          messages={fixpertMessages}
+          setMessages={setFixpertMessages}
+          onOpen={() => { setFixpertChatOpen((v) => !v); }}
         />
       )}
       {flythrough && (

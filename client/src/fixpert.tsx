@@ -33,6 +33,7 @@
  * scroll position with no trailing glide. */
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { FixpertChat } from "./fixpert-chat";
 import wingOuterL from "./assets/fixpert-falcon-wing-outer-l.webp";
 import wingInnerL from "./assets/fixpert-falcon-wing-inner-l.webp";
 import wingOuterR from "./assets/fixpert-falcon-wing-outer-r.webp";
@@ -151,13 +152,28 @@ export function FloatingFixpert({
   onOpen,
   openLabel,
   hint,
+  paused = false,
+  chatOpen = false,
+  onClose,
+  messages,
+  setMessages,
 }: {
   onOpen: () => void;
   openLabel: string;
   hint: string;
+  paused?: boolean;
+  chatOpen?: boolean;
+  onClose?: () => void;
+  messages?: any[];
+  setMessages?: (m: any[] | ((prev: any[]) => any[])) => void;
 }) {
   const [hovering, setHovering] = useState(false);
   const travelRef = useRef<HTMLDivElement>(null);
+  /* While the chat panel is open the bird holds still: no scroll travel
+     and no wing/body/head animation (CSS .falcon-paused). A ref keeps the
+     running animation loop in sync without restarting the effect. */
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   /* Scroll-linked travel with smooth interpolation. Each step eases
      the wrapper's translateY toward the scroll-derived target
@@ -188,6 +204,9 @@ export function FloatingFixpert({
     let timer = 0;
     let last = performance.now();
     const step = () => {
+      // Keep travelling with the page even while the chat is open, so the
+      // eagle descends together with the chat panel on scroll. Wing/body/head
+      // animation is still paused via the .falcon-paused CSS class.
       const now = performance.now();
       const dt = Math.min(64, Math.max(0, now - last));
       last = now;
@@ -232,7 +251,7 @@ export function FloatingFixpert({
     <div
       ref={travelRef}
       data-fixpert-travel
-      className="pointer-events-none absolute right-3.5 top-0 z-[35] will-change-transform sm:right-[25px]"
+      className={`pointer-events-none absolute right-3.5 top-0 z-[35] will-change-transform sm:right-[25px]${(paused || chatOpen) ? " falcon-paused" : ""}`}
     >
       <div className="relative">
         {/* Hint bubble: hover/focus only, fades in place above Fixpert
@@ -265,6 +284,16 @@ export function FloatingFixpert({
             Fixpert
           </span>
         </button>
+        {chatOpen && onClose && messages && setMessages && (
+          <div className="pointer-events-auto mt-2">
+            <FixpertChat
+              open={true}
+              onClose={onClose}
+              messages={messages}
+              setMessages={setMessages}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

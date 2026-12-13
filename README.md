@@ -19,6 +19,14 @@ FixMe connects people who need electronic-device repairs with nearby repair tech
 
 ---
 
+## 👥 Équipe
+
+| Rôle | Nom |
+|---|---|
+| **Fondateur** | Mohamed EJJOUD |
+| **Co-fondateur** | Youssef AMARZOU |
+| **Co-fondateur** | Youssef KHOMSI |
+
 ## 📚 Documentation
 
 | Document | Contenu |

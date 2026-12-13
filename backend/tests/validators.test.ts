@@ -236,6 +236,15 @@ describe('isPreExistingAccount — signup orphan-cleanup guard', () => {
     // allowance, so treated as created by this call.
     assert.equal(isPreExistingAccount(null, new Date(now - 2000).toISOString(), now), false);
   });
+
+  it('returns true for Supabase\'s obfuscated "already registered" user (empty identities)', () => {
+    // Fresh-looking created_at, but identities: [] means the email exists.
+    assert.equal(isPreExistingAccount(null, new Date(now).toISOString(), now, []), true);
+  });
+
+  it('returns false for a genuine new user with an identity', () => {
+    assert.equal(isPreExistingAccount(null, new Date(now).toISOString(), now, [{ provider: 'email' }]), false);
+  });
 });
 
 describe('marketplace rules — offers and requests', () => {

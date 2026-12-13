@@ -88,8 +88,15 @@ export function isPreExistingAccount(
   profileRow: unknown,
   authUserCreatedAt: string | undefined,
   callStartedAtMs: number,
+  identities?: unknown[] | null,
 ): boolean {
   if (profileRow) return true;
+  // With email confirmation on, Supabase answers a signUp for an email that
+  // is ALREADY registered with an obfuscated user: a random id that is not in
+  // auth.users and an EMPTY identities array (anti-enumeration). Inserting a
+  // profile for that fake id fails on the foreign key, which surfaced as
+  // "Account created but profile failed". Treat it as an existing account.
+  if (Array.isArray(identities) && identities.length === 0) return true;
   if (!authUserCreatedAt) return false;
   const createdAt = Date.parse(authUserCreatedAt);
   return Number.isFinite(createdAt) && createdAt < callStartedAtMs - 5000;
@@ -185,7 +192,7 @@ export async function signup(input: SignupInput): Promise<SignupResult> {
     .select('id')
     .eq('id', userId)
     .maybeSingle();
-  if (isPreExistingAccount(preExistingProfile, data.user.created_at, callStartedAt)) {
+  if (isPreExistingAccount(preExistingProfile, data.user.created_at, callStartedAt, data.user.identities)) {
     throw ApiError.conflict(
       'An account with this email already exists. Check your inbox for the verification email or use password recovery.',
       'ACCOUNT_EXISTS',
